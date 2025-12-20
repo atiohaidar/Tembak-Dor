@@ -1,4 +1,5 @@
 import GameContainer from "./components/GameContainer";
+import MobileControls from "./components/MobileControls";
 
 function App() {
   return (
@@ -11,8 +12,10 @@ function App() {
       </h1>
 
       <GameContainer />
+      <MobileControls />
     </div>
   );
 }
 
 export default App;
+

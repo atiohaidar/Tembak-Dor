@@ -1,44 +1,55 @@
 import Phaser from "phaser";
 import Bullet from "./Bullet";
+import { inputEventBus, INPUT_EVENTS } from "../inputEventBus";
 
 export default class Player extends Phaser.GameObjects.Text {
-    // Tanda '!' memberitahu TypeScript bahwa variabel ini akan kita isi nanti di constructor
-    private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-    private spaceKey!: Phaser.Input.Keyboard.Key;
     private bulletsGroup: Phaser.Physics.Arcade.Group;
     private trailEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
 
+    // Keyboard keys
+    private keyW!: Phaser.Input.Keyboard.Key;
+    private keyA!: Phaser.Input.Keyboard.Key;
+    private keyS!: Phaser.Input.Keyboard.Key;
+    private keyD!: Phaser.Input.Keyboard.Key;
+    private spaceKey!: Phaser.Input.Keyboard.Key;
+
+    // Input state dari virtual analog (mobile)
+    private virtualMoveX: number = 0;
+    private virtualMoveY: number = 0;
+    private virtualAimAngle: number = -Math.PI / 2; // Default: ke atas
+    private useVirtualAim: boolean = false;
+
+    // Aiming state
+    private aimAngle: number = -Math.PI / 2; // Default: ke atas
+    private useCursorAim: boolean = true; // true = cursor mode, false = classic (always up)
+
+    // Movement speed
+    private moveSpeed: number = 300;
+
     constructor(scene: Phaser.Scene, x: number, y: number, bulletsGroup: Phaser.Physics.Arcade.Group) {
-        // Panggil super() untuk membuat objek teks berupa emoji 👆 dengan ukuran 40px
         super(scene, x, y, "👆", { fontSize: "40px" });
 
-        // Atur origin ke 0.5 agar posisi (x,y) berada tepat di tengah emoji
         this.setOrigin(0.5);
-
-        // Simpan referensi group peluru dari scene utama
         this.bulletsGroup = bulletsGroup;
 
-        // Persiapkan input keyboard (Panah & Space)
+        // Setup WASD keys
         if (scene.input.keyboard) {
-            this.cursors = scene.input.keyboard.createCursorKeys();
+            this.keyW = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+            this.keyA = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+            this.keyS = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+            this.keyD = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
             this.spaceKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
         }
 
-        // Munculkan objek ini ke dalam game (layar)
         scene.add.existing(this);
-        // Aktifkan sistem fisika (pergerakan/tabrakan) untuk pemain
         scene.physics.add.existing(this);
 
         const body = this.body as Phaser.Physics.Arcade.Body;
-        // Pastikan pemain tidak bisa keluar dari batas layar game
         body.setCollideWorldBounds(true);
-        // Atur ukuran kotak tabrakan (hitbox) agar pas dengan ukuran emoji
         body.setSize(30, 30);
-        // Geser sedikit posisi kotak tabrakannya agar presisi di tengah
         body.setOffset(5, 5);
 
-        // --- TRAIL EFFECT ---
-        // Create a particle trail that follows the player
+        // Trail effect
         this.trailEmitter = scene.add.particles(0, 0, 'particle', {
             speed: 100,
             scale: { start: 1, end: 0 },
@@ -46,64 +57,124 @@ export default class Player extends Phaser.GameObjects.Text {
             lifespan: 300,
             blendMode: 'ADD',
             frequency: 50,
-            follow: this, // Follow this object
+            follow: this,
             followOffset: { x: 0, y: 20 }
         });
+
+        // Subscribe ke virtual analog events dari mobile controls
+        inputEventBus.on(INPUT_EVENTS.MOVE, this.handleVirtualMove.bind(this));
+        inputEventBus.on(INPUT_EVENTS.AIM, this.handleVirtualAim.bind(this));
+        inputEventBus.on(INPUT_EVENTS.SHOOT, this.handleVirtualShoot.bind(this));
+        inputEventBus.on(INPUT_EVENTS.TOGGLE_AIM_MODE, this.handleToggleAimMode.bind(this));
+
+        // Mouse click to shoot
+        scene.input.on('pointerdown', this.handleMouseClick, this);
+    }
+
+    private handleToggleAimMode(useCursor: boolean) {
+        this.useCursorAim = useCursor;
+    }
+
+    private handleVirtualMove(dx: number, dy: number) {
+        this.virtualMoveX = dx;
+        this.virtualMoveY = dy;
+    }
+
+    private handleVirtualAim(angle: number) {
+        this.virtualAimAngle = angle;
+        this.useVirtualAim = true;
+    }
+
+    private handleVirtualShoot() {
+        this.shoot(this.useVirtualAim ? this.virtualAimAngle : this.aimAngle);
+    }
+
+    private handleMouseClick(pointer: Phaser.Input.Pointer) {
+        // Hitung angle dari player ke posisi klik
+        const angle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY);
+        this.shoot(angle);
     }
 
     update() {
         const body = this.body as Phaser.Physics.Arcade.Body;
         if (!body) return;
 
-        // Safety check: Jika input keyboard belum siap, jangan jalankan logika di bawah
-        if (!this.cursors || !this.spaceKey) return;
+        // --- MOVEMENT ---
+        let vx = 0;
+        let vy = 0;
 
-        // Setel kecepatan horizontal ke 0 setiap frame (agar berhenti jika tombol dilepas)
-        body.setVelocityX(0);
+        // Keyboard WASD
+        if (this.keyW?.isDown) vy = -1;
+        if (this.keyS?.isDown) vy = 1;
+        if (this.keyA?.isDown) vx = -1;
+        if (this.keyD?.isDown) vx = 1;
 
-        // Target rotation (tilt)
-        let targetAngle = 0;
+        // Tambahkan input dari virtual analog (mobile)
+        vx += this.virtualMoveX;
+        vy += this.virtualMoveY;
 
-        // Logika Gerak: Cek tombol panah kiri/kanan
-        if (this.cursors.left?.isDown) {
-            body.setVelocityX(-300); // Gerak ke kiri
-            targetAngle = -15; // Miring kiri
-        } else if (this.cursors.right?.isDown) {
-            body.setVelocityX(300); // Gerak ke kanan
-            targetAngle = 15; // Miring kanan
+        // Normalize diagonal movement
+        const len = Math.sqrt(vx * vx + vy * vy);
+        if (len > 0) {
+            vx = (vx / len) * this.moveSpeed;
+            vy = (vy / len) * this.moveSpeed;
         }
 
-        // --- TILT EFFECT ---
-        // Smoothly interpolate current angle to target angle
-        this.angle = Phaser.Math.Linear(this.angle, targetAngle, 0.2);
+        body.setVelocity(vx, vy);
 
-        // Logika Tembak: Jika tombol Space baru saja ditekan
+        // --- AIMING (Mouse) ---
+        const pointer = this.scene.input.activePointer;
+        if (this.useCursorAim && !this.useVirtualAim && pointer) {
+            this.aimAngle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY);
+        } else if (!this.useCursorAim) {
+            // Classic mode: selalu ke atas
+            this.aimAngle = -Math.PI / 2;
+        }
+
+        // Rotasi player mengikuti arah aim (hanya jika cursor mode)
+        const targetAngle = this.useVirtualAim ? this.virtualAimAngle : this.aimAngle;
+        const targetDegrees = this.useCursorAim
+            ? Phaser.Math.RadToDeg(targetAngle) + 90
+            : 0; // Classic mode: player selalu menghadap ke atas
+        this.angle = Phaser.Math.Linear(this.angle, targetDegrees, 0.2);
+
+        // --- SHOOTING (Space) ---
         if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
-            this.shoot();
+            this.shoot(this.useVirtualAim ? this.virtualAimAngle : this.aimAngle);
         }
+
+        // Reset virtual aim flag setiap frame (akan di-set lagi jika analog dipakai)
+        // this.useVirtualAim = false; // Commented: keep last aim direction
     }
 
-    private shoot() {
-        // Buat objek peluru baru (50 pixel di atas posisi pemain)
-        const bullet = new Bullet(this.scene, this.x, this.y - 50);
-        // Masukkan peluru ke dalam group peluru agar bisa dideteksi tabrakannya nanti
+    private shoot(angle: number) {
+        // Hitung offset spawn peluru (sedikit di depan player)
+        const offsetDistance = 30;
+        const spawnX = this.x + Math.cos(angle) * offsetDistance;
+        const spawnY = this.y + Math.sin(angle) * offsetDistance;
+
+        const bullet = new Bullet(this.scene, spawnX, spawnY, angle);
         this.bulletsGroup.add(bullet);
+        bullet.launch(); // Set velocity setelah ditambahkan ke group
 
-        // Berikan kecepatan ke atas (-600) agar peluru meluncur
-        const bulletBody = bullet.body as Phaser.Physics.Arcade.Body;
-        if (bulletBody) {
-            bulletBody.setVelocityY(-600);
-        }
-
-        // --- RECOIL EFFECT ---
-        // Squish the player slightly
+        // Recoil effect
         this.scene.tweens.add({
             targets: this,
             scaleY: 0.8,
             scaleX: 1.2,
             duration: 50,
-            yoyo: true, // Go back to normal
+            yoyo: true,
             ease: 'Quad.out'
         });
     }
+
+    destroy(fromScene?: boolean) {
+        // Cleanup event listeners
+        inputEventBus.off(INPUT_EVENTS.MOVE, this.handleVirtualMove.bind(this));
+        inputEventBus.off(INPUT_EVENTS.AIM, this.handleVirtualAim.bind(this));
+        inputEventBus.off(INPUT_EVENTS.SHOOT, this.handleVirtualShoot.bind(this));
+        this.scene.input.off('pointerdown', this.handleMouseClick, this);
+        super.destroy(fromScene);
+    }
 }
+
