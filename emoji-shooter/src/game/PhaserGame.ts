@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import MainScene from "./scenes/MainScene";
+import ShopScene from "./scenes/ShopScene";
 
 // Ini adalah objek konfigurasi (settingan) untuk game Phaser kita
 const config: Phaser.Types.Core.GameConfig = {
@@ -24,7 +25,7 @@ const config: Phaser.Types.Core.GameConfig = {
         },
     },
     // Daftar 'Scene' atau layar yang ada di game. MainScene adalah layar utama kita.
-    scene: [MainScene],
+    scene: [MainScene, ShopScene],
 };
 
 // Export settingan ini biar bisa dipakai di GameContainer.tsx

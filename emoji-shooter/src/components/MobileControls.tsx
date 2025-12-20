@@ -16,11 +16,7 @@ export default function MobileControls() {
     const moveRef = useRef<HTMLDivElement>(null);
     const aimRef = useRef<HTMLDivElement>(null);
 
-    // Detect touch device on mount
-    useEffect(() => {
-        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-        setVisible(isTouchDevice);
-    }, []);
+    // Mobile controls are OFF by default - user can toggle with button
 
     // Emit move events when stick changes
     useEffect(() => {

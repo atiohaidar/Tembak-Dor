@@ -11,7 +11,7 @@ export default class Boss extends Phaser.GameObjects.Container {
     private enemyBulletsGroup: Phaser.Physics.Arcade.Group;
     private player: Phaser.GameObjects.GameObject;
     private attackTimer!: Phaser.Time.TimerEvent;
-    private scene: Phaser.Scene;
+
 
     constructor(
         scene: Phaser.Scene,
@@ -21,7 +21,7 @@ export default class Boss extends Phaser.GameObjects.Container {
         player: Phaser.GameObjects.GameObject
     ) {
         super(scene, x, y);
-        this.scene = scene;
+
         this.maxHp = BOSS.hp;
         this.hp = BOSS.hp;
         this.scoreValue = BOSS.score;

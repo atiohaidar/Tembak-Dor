@@ -162,6 +162,14 @@ export default class PowerUpManager {
         (this.shieldGraphic as Phaser.GameObjects.Arc).setStrokeStyle(2, 0x00ffff, 1);
     }
 
+    /**
+     * Activate shield from purchased upgrade (no expiration timer)
+     */
+    public activateShieldFromUpgrade(): void {
+        this.activateShield();
+        // No timer - shield lasts until hit
+    }
+
     private triggerBomb(): void {
         // Flash screen
         this.scene.cameras.main.flash(500, 255, 255, 255);

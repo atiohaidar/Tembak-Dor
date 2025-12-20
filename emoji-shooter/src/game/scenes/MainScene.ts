@@ -4,11 +4,13 @@ import Bullet from "../prefabs/Bullet";
 import Boss from "../prefabs/Boss";
 import PowerUp from "../prefabs/PowerUp";
 import type { PowerUpType } from "../prefabs/PowerUp";
-import { GAME, UI } from "../GameConfig";
+import Coin from "../prefabs/Coin";
+import { GAME, UI, COIN } from "../GameConfig";
 import EffectManager from "../managers/EffectManager";
 import WaveManager from "../managers/WaveManager";
 import UIManager from "../managers/UIManager";
 import PowerUpManager from "../managers/PowerUpManager";
+import GameDataManager from "../managers/GameDataManager";
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
@@ -16,6 +18,8 @@ export default class MainScene extends Phaser.Scene {
     private enemies!: Phaser.Physics.Arcade.Group;
     private enemyBullets!: Phaser.Physics.Arcade.Group;
     private powerUps!: Phaser.Physics.Arcade.Group;
+    private coins!: Phaser.Physics.Arcade.Group;
+    private sessionCoins: number = 0;
 
     // Managers
     public effectManager!: EffectManager;
@@ -75,6 +79,12 @@ export default class MainScene extends Phaser.Scene {
             this.player
         );
 
+        // Apply Shield Start upgrade if purchased
+        const gameData = GameDataManager.getInstance();
+        if (gameData.shouldStartWithShield()) {
+            this.powerUpManager.activateShieldFromUpgrade();
+        }
+
         // Initial UI Update
         this.uiManager.updateScore(this.score);
         this.uiManager.updateLives(this.lives);
@@ -95,9 +105,11 @@ export default class MainScene extends Phaser.Scene {
         if (paused) {
             this.physics.pause();
             this.waveManager.pause();
+            this.uiManager.showPauseOverlay();
         } else {
             this.physics.resume();
             this.waveManager.resume();
+            this.uiManager.hidePauseOverlay();
         }
     }
 
@@ -114,10 +126,14 @@ export default class MainScene extends Phaser.Scene {
     private resetGameState(): void {
         this.isGameOver = false;
         this.score = 0;
-        this.lives = GAME.STARTING_LIVES;
+        this.sessionCoins = 0;
         this.combo = 0;
         this.maxCombo = 0;
         this.isPaused = false;
+
+        // Apply purchased upgrades
+        const gameData = GameDataManager.getInstance();
+        this.lives = GAME.STARTING_LIVES + gameData.getExtraStartingLives();
 
         if (this.powerUpManager) this.powerUpManager.reset();
 
@@ -153,6 +169,7 @@ export default class MainScene extends Phaser.Scene {
         this.enemies = this.physics.add.group({ runChildUpdate: true });
         this.enemyBullets = this.physics.add.group({ runChildUpdate: true });
         this.powerUps = this.physics.add.group({ runChildUpdate: true });
+        this.coins = this.physics.add.group({ runChildUpdate: true });
     }
 
     private createPlayer(): void {
@@ -199,6 +216,8 @@ export default class MainScene extends Phaser.Scene {
             this.handlePowerUpCollision as any, undefined, this);
         this.physics.add.overlap(this.player, this.enemyBullets,
             this.handleEnemyBulletCollision as any, undefined, this);
+        this.physics.add.overlap(this.player, this.coins,
+            this.handleCoinCollision as any, undefined, this);
 
         // Boss collisions
         // We handle this inside handleBulletEnemyCollision by checking type, or separate overwrite?
@@ -300,6 +319,7 @@ export default class MainScene extends Phaser.Scene {
         const height = this.scale.height;
         this.enemies.children.each((child: any) => {
             if (child.active && child.y > height + 50) {
+                this.effectManager.createEscapeEffect(child.x);
                 this.reduceLives();
                 this.resetCombo();
                 child.destroy();
@@ -353,6 +373,9 @@ export default class MainScene extends Phaser.Scene {
         // Chance to spawn power-up
         if (this.powerUpManager) this.powerUpManager.spawnPowerUp(enemyObj.x, enemyObj.y);
 
+        // Chance to spawn coin
+        this.spawnCoin(enemyObj.x, enemyObj.y);
+
         enemyObj.destroy();
     }
 
@@ -386,6 +409,21 @@ export default class MainScene extends Phaser.Scene {
         if (this.powerUpManager) this.powerUpManager.collect(powerUp);
     }
 
+    private handleCoinCollision(_player: any, coin: Coin): void {
+        const value = coin.collect();
+        this.sessionCoins += value;
+        GameDataManager.getInstance().addCoins(value);
+        this.uiManager.updateCoins(this.sessionCoins);
+        this.effectManager.createFloatingText(coin.x, coin.y, `+${value}🪙`, "#ffd700");
+    }
+
+    private spawnCoin(x: number, y: number): void {
+        if (Math.random() < COIN.DROP_CHANCE) {
+            const coin = new Coin(this, x, y);
+            this.coins.add(coin);
+        }
+    }
+
     // ==================== UTILITIES ====================
     private reduceLives(): void {
         this.lives--;
@@ -408,19 +446,24 @@ export default class MainScene extends Phaser.Scene {
         this.waveManager.destroy(); // Stop spawning
         this.player.setTint(0xff0000);
 
-        // Show Game Over UI
-        this.uiManager.showPauseOverlay();
+        // Update highscore
+        const gameData = GameDataManager.getInstance();
+        const isNewHighScore = gameData.updateHighScore(this.score);
+        const highScore = gameData.getHighScore();
+
+        // Game Over has its own text display below, no pause overlay needed
 
         const width = this.scale.width;
         const height = this.scale.height;
 
         // Game over text with stats
-        const gameOverText = `PERMAINAN SELESAI\n\nSkor Akhir: ${this.score}\nGelombang: ${this.waveManager.wave}\nKombo Maks: ${this.maxCombo}x\n\nKlik untuk Ulang`;
+        const newRecordText = isNewHighScore ? "\n🏆 REKOR BARU! 🏆" : "";
+        const gameOverText = `PERMAINAN SELESAI${newRecordText}\n\nSkor Akhir: ${this.score}\nRekor Tertinggi: ${highScore}\nKoin Dapat: ${this.sessionCoins}🪙\nGelombang: ${this.waveManager.wave}\nKombo Maks: ${this.maxCombo}x\n\nKlik untuk Ulang`;
 
         this.add.text(width / 2, height / 2, gameOverText, {
             fontFamily: UI.FONT_FAMILY,
-            fontSize: "32px",
-            color: "#ff0000",
+            fontSize: "28px",
+            color: isNewHighScore ? "#ffd700" : "#ff0000",
             align: 'center'
         }).setOrigin(0.5).setDepth(2000); // High depth
 

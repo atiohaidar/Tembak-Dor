@@ -55,4 +55,26 @@ export default class EffectManager {
         shieldGraphic.setStrokeStyle(2, 0x00ffff, 1);
         return shieldGraphic;
     }
+
+    public createEscapeEffect(x: number): void {
+        const height = this.scene.scale.height;
+
+        // Red particle explosion at bottom where enemy escaped
+        const escapeEmitter = this.scene.add.particles(x, height - 30, 'particle_orange', {
+            lifespan: 600,
+            speed: { min: 80, max: 200 },
+            angle: { min: 220, max: 320 }, // Upward spread
+            scale: { start: 1.2, end: 0 },
+            alpha: { start: 1, end: 0 },
+            tint: 0xff0000, // Red tint for danger
+            blendMode: 'ADD',
+            quantity: 15
+        });
+
+        // Stop emitting after one burst and destroy
+        this.scene.time.delayedCall(100, () => {
+            escapeEmitter.stop();
+            this.scene.time.delayedCall(700, () => escapeEmitter.destroy());
+        });
+    }
 }

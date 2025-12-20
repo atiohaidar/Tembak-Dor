@@ -107,6 +107,10 @@ export default class Player extends Phaser.GameObjects.Text {
     }
 
     private handleMouseClick(pointer: Phaser.Input.Pointer): void {
+        // Don't shoot if game is paused (shop/pause menu open)
+        const mainScene = this.scene as any;
+        if (mainScene.isPaused || mainScene.isGameOver) return;
+
         const angle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY);
         this.shoot(angle);
     }

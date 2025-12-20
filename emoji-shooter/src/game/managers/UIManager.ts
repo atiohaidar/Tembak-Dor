@@ -7,6 +7,7 @@ export default class UIManager {
 
     // HUD Elements
     private scoreText!: Phaser.GameObjects.Text;
+    private coinText!: Phaser.GameObjects.Text;
     private livesText!: Phaser.GameObjects.Text;
     private waveText!: Phaser.GameObjects.Text;
     private comboText!: Phaser.GameObjects.Text;
@@ -59,6 +60,12 @@ export default class UIManager {
         // Lives
         this.livesText = this.scene.add.text(width - 40, 30, `${UI.ICONS.HEART} ${GAME.STARTING_LIVES}`,
             { ...fontStyle, fontSize: UI.LIVES.FONT_SIZE, color: UI.LIVES.COLOR })
+            .setOrigin(1, 0.5)
+            .setDepth(11);
+
+        // Coins (left of lives)
+        this.coinText = this.scene.add.text(width - 120, 30, `🪙 0`,
+            { ...fontStyle, fontSize: "16px", color: "#ffd700" })
             .setOrigin(1, 0.5)
             .setDepth(11);
 
@@ -158,6 +165,16 @@ export default class UIManager {
         this.waveText.setText(`GELOMBANG ${wave}`);
     }
 
+    public updateCoins(coins: number): void {
+        this.coinText.setText(`🪙 ${coins}`);
+        this.scene.tweens.add({
+            targets: this.coinText,
+            scale: { from: 1.3, to: 1 },
+            duration: 150,
+            ease: 'Back.out'
+        });
+    }
+
     public showWaveAnnouncement(wave: number): void {
         const text = this.scene.add.text(this.scene.scale.width / 2, this.scene.scale.height / 2,
             `GELOMBANG ${wave}`, {
@@ -214,6 +231,7 @@ export default class UIManager {
             this.hudBar.fillRect(0, 0, width, UI.HUD_HEIGHT);
         }
         if (this.livesText) this.livesText.setX(width - 40);
+        if (this.coinText) this.coinText.setX(width - 120);
         if (this.waveText) this.waveText.setX(width / 2);
     }
 
@@ -336,7 +354,17 @@ export default class UIManager {
             fontFamily: UI.FONT_FAMILY, fontSize: "12px", color: "#888"
         }).setOrigin(0.5);
 
-        this.pauseOverlay = this.scene.add.container(0, 0, [bg, title, resumeBtn, restartBtn, hint]).setDepth(1000);
+        const shopBtn = this.scene.add.text(width / 2, height / 2 + 170, "🛒 TOKO", {
+            fontFamily: UI.FONT_FAMILY, fontSize: "24px", color: "#ffd700"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        shopBtn.on('pointerdown', () => {
+            this.hidePauseOverlay();
+            // Launch ShopScene and pause MainScene
+            this.scene.scene.pause("MainScene");
+            this.scene.scene.launch("ShopScene");
+        });
+
+        this.pauseOverlay = this.scene.add.container(0, 0, [bg, title, resumeBtn, restartBtn, hint, shopBtn]).setDepth(1000);
     }
 
     public hidePauseOverlay(): void {

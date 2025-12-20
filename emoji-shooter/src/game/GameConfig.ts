@@ -268,3 +268,34 @@ export const BOSS = {
         fgColor: 0xff0000
     }
 } as const;
+
+// ==================== COIN ====================
+export const COIN = {
+    EMOJI: "🪙",
+    FONT_SIZE: "20px",
+    DROP_CHANCE: 0.4,       // 40% chance to drop on enemy kill
+    VALUE_MIN: 1,
+    VALUE_MAX: 3,
+    FALL_SPEED: 120
+} as const;
+
+// ==================== SHOP ====================
+export const SHOP = {
+    ITEMS: {
+        EXTRA_LIFE: {
+            id: "extra_life",
+            name: "Extra Life",
+            emoji: "❤️",
+            price: 50,
+            description: "+1 starting life"
+        },
+        SHIELD_START: {
+            id: "shield_start",
+            name: "Shield Start",
+            emoji: "🛡️",
+            price: 30,
+            description: "Start with shield"
+        }
+    }
+} as const;
+
