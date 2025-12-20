@@ -258,6 +258,7 @@ export default class MainScene extends Phaser.Scene {
         this.enemies.children.each((child: any) => {
             if (child.active && child.y > height + 50) {
                 this.effectManager.createEscapeEffect(child.x);
+                this.audioManager?.playExplosion();
 
                 const isGameOver = this.statsManager.reduceLives();
                 this.statsManager.resetCombo();

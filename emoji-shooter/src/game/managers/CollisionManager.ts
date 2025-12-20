@@ -141,11 +141,13 @@ export default class CollisionManager {
         if (this.scene.powerUpManager?.hasShield) {
             this.scene.powerUpManager.deactivatePowerUp("SHIELD");
             this.scene.effectManager.createExplosion(enemy.x, enemy.y);
+            this.scene.audioManager?.playExplosion();
             enemy.destroy();
             return;
         }
 
         this.scene.effectManager.createExplosion(_player.x, _player.y);
+        this.scene.audioManager?.playExplosion();
         this.scene.triggerGameOver();
     }
 
