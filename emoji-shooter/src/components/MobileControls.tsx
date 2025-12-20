@@ -102,12 +102,12 @@ export default function MobileControls() {
                     top: '80px',
                     right: '20px',
                     zIndex: 1000,
-                    background: visible ? 'rgba(100, 200, 100, 0.8)' : 'rgba(100, 100, 100, 0.8)',
-                    border: 'none',
-                    borderRadius: '8px',
+                    background: visible ? '#000' : '#000',
+                    border: visible ? '2px solid #00ff00' : '2px solid #888',
+                    borderRadius: '0px', // Pixel art style
                     padding: '8px 12px',
-                    color: 'white',
-                    fontSize: '12px',
+                    color: visible ? '#00ff00' : '#888',
+                    fontSize: '10px',
                     fontFamily: '"Press Start 2P", cursive',
                     cursor: 'pointer',
                     touchAction: 'manipulation'
@@ -124,18 +124,16 @@ export default function MobileControls() {
                     top: '120px',
                     right: '20px',
                     zIndex: 1000,
-                    background: cursorAim
-                        ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-                        : 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-                    border: 'none',
-                    borderRadius: '8px',
+                    background: '#000',
+                    border: cursorAim ? '2px solid #00ffff' : '2px solid #ff00ff',
+                    borderRadius: '0px', // Pixel art style
                     padding: '8px 12px',
-                    color: 'white',
+                    color: cursorAim ? '#00ffff' : '#ff00ff',
                     fontSize: '10px',
                     fontFamily: '"Press Start 2P", cursive',
                     cursor: 'pointer',
                     touchAction: 'manipulation',
-                    boxShadow: '0 2px 10px rgba(0,0,0,0.3)'
+                    boxShadow: 'none'
                 }}
             >
                 {cursorAim ? '🎯 CURSOR' : '⬆️ CLASSIC'}
