@@ -18,11 +18,9 @@ export default class Enemy extends Phaser.GameObjects.Text {
         body.setVelocityY(150);
     }
 
+    // update() kita kosongkan karena pengecekan posisi akan dilakukan oleh MainScene
+    // agar kita bisa mengurangi nyawa pemain jika musuh lolos.
     update() {
-        // Jika musuh sudah lewat batas bawah layar (650px)
-        if (this.y > 650) {
-            // Hapus musuh agar tidak membebani game
-            this.destroy();
-        }
+
     }
 }

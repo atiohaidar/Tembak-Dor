@@ -9,7 +9,10 @@ export default class MainScene extends Phaser.Scene {
     private enemies!: Phaser.Physics.Arcade.Group;
 
     private score: number = 0;
+    private lives: number = 3; // Nyawa awal pemain
+
     private scoreText!: Phaser.GameObjects.Text;
+    private livesText!: Phaser.GameObjects.Text;
     private isGameOver: boolean = false;
 
     constructor() {
@@ -21,6 +24,7 @@ export default class MainScene extends Phaser.Scene {
     create() {
         this.isGameOver = false; // Reset status game
         this.score = 0;          // Reset skor
+        this.lives = 3;          // Reset nyawa ke 3 setiap game dimulai
 
         // Buat Group Fisika: Tempat berkumpulnya peluru & musuh agar mudah dikelola massal
         // runChildUpdate: true memanggil fungsi update() milik tiap prefab secara otomatis
@@ -34,6 +38,12 @@ export default class MainScene extends Phaser.Scene {
         this.scoreText = this.add.text(16, 16, "Score: 0", {
             fontSize: "32px",
             color: "#fff",
+        });
+
+        // Tampilkan teks Nyawa di pojok kanan atas
+        this.livesText = this.add.text(600, 16, `Lives: ${this.lives}`, {
+            fontSize: "32px",
+            color: "#ff0000", // Warna merah biar kelihatan penting
         });
 
         // Pengatur waktu (Timer) untuk memunculkan musuh setiap 1 detik (1000ms)
@@ -57,6 +67,32 @@ export default class MainScene extends Phaser.Scene {
 
         // Jalankan logika input & pergerakan pemain
         this.player.update();
+
+        // LOGIKA BARU: Cek setiap musuh
+        // Kita loop semua anggota di group enemies
+        this.enemies.children.each((child: any) => {
+            const enemy = child as Enemy;
+
+            // Jika musuh lewat batas bawah layar (600px + toleransi)
+            if (enemy.y > 650) {
+                this.reduceLives(); // Kurangi nyawa
+                enemy.destroy();    // Hapus musuh
+            }
+            return true; // Return true agar loop tidak berhenti (sebagai syarat tipe data Phaser)
+        });
+    }
+
+    private reduceLives() {
+        this.lives--; // Kurangi 1
+        this.livesText.setText(`Lives: ${this.lives}`); // Update teks
+
+        // Efek visual layar berkedip merah sedikit
+        this.cameras.main.flash(200, 255, 0, 0);
+
+        // Cek jika nyawa habis
+        if (this.lives <= 0) {
+            this.handleGameOver();
+        }
     }
 
     private spawnEnemy() {
@@ -85,12 +121,20 @@ export default class MainScene extends Phaser.Scene {
         this.scoreText.setText(`Score: ${this.score}`); // Update teks skor
     }
 
-    // Fungsi yang dipanggil saat pemain menabrak musuh
-    private handlePlayerEnemyCollision(player: any, enemy: any) {
+    // Fungsi yang dipanggil saat pemain menabrak musuh (INSTANT GAME OVER)
+    private handlePlayerEnemyCollision(_player: any, _enemy: any) {
+        this.handleGameOver();
+    }
+
+    // Fungsi sentral untuk mengurus Game Over
+    private handleGameOver() {
+        // Cek supaya tidak dijalankan berkali-kali
+        if (this.isGameOver) return;
+
         this.isGameOver = true;   // Set status Game Over
         this.physics.pause();     // Hentikan semua gerakan fisika
 
-        player.setTint(0xff0000); // Beri warna merah pada pemain (tanda kena hit)
+        this.player.setTint(0xff0000); // Beri warna merah pada pemain
 
         // Tampilkan teks Game Over di tengah layar
         this.add.text(400, 300, "GAME OVER\nKlik untuk Ulang", {

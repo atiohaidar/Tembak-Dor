@@ -10,11 +10,11 @@ function App() {
 
         <GameContainer />
 
-        {/* HUD */}
+        {/* HUD
         <div className="absolute top-2 left-2 text-white text-sm">
           ❤️❤️❤️ <br />
           SCORE: 0
-        </div>
+        </div> */}
       </div>
     </div>
   );
