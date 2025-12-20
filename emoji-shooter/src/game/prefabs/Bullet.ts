@@ -23,6 +23,9 @@ export default class Bullet extends Phaser.GameObjects.Text {
     }
 
     update() {
+        // Spin the bullet
+        this.angle += 5;
+
         // Optimasi: Jika peluru sudah melewati batas atas layar (-50px)
         if (this.y < -50) {
             // Hapus peluru dari memori agar game tidak berat (leak)

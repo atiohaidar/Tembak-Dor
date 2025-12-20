@@ -3,50 +3,73 @@ import Player from "../prefabs/Player";
 import Enemy from "../prefabs/Enemy";
 
 export default class MainScene extends Phaser.Scene {
-    // Referensi objek-objek penting dalam scene
     private player!: Player;
     private bullets!: Phaser.Physics.Arcade.Group;
     private enemies!: Phaser.Physics.Arcade.Group;
 
     private score: number = 0;
-    private lives: number = 3; // Nyawa awal pemain
+    private lives: number = 3;
 
     private scoreText!: Phaser.GameObjects.Text;
     private livesText!: Phaser.GameObjects.Text;
     private isGameOver: boolean = false;
 
+    // Visual managers
+    private explosionEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
+
     constructor() {
-        // Nama ID untuk scene ini agar bisa dipanggil (seperti saat restart)
         super("MainScene");
     }
 
-    // create() dipanggil SATU KALI saat game dimulai
     create() {
-        this.isGameOver = false; // Reset status game
-        this.score = 0;          // Reset skor
-        this.lives = 3;          // Reset nyawa ke 3 setiap game dimulai
+        this.isGameOver = false;
+        this.score = 0;
+        this.lives = 3;
 
-        // Buat Group Fisika: Tempat berkumpulnya peluru & musuh agar mudah dikelola massal
-        // runChildUpdate: true memanggil fungsi update() milik tiap prefab secara otomatis
+        // --- BACKGROUND ---
+        // Create textures programmatically
+        const graphics = this.make.graphics({ x: 0, y: 0 });
+        graphics.fillStyle(0xffffff, 1);
+        graphics.fillCircle(1, 1, 1);
+        graphics.generateTexture('star', 2, 2);
+
+        this.createStarfield();
+
+        // --- GROUPS ---
         this.bullets = this.physics.add.group({ runChildUpdate: true });
         this.enemies = this.physics.add.group({ runChildUpdate: true });
 
-        // Buat pemain dan berikan group peluru ke dalamnya
+        // --- PARTICLES ---
+        const pGraphics = this.make.graphics({ x: 0, y: 0 });
+        pGraphics.fillStyle(0xffaa00, 1);
+        pGraphics.fillRect(0, 0, 4, 4);
+        pGraphics.generateTexture('particle', 4, 4);
+
+        // Create emitter but keep it paused/dormant
+        // In Phaser 3.60+, add.particles returns a ParticleEmitter
+        this.explosionEmitter = this.add.particles(0, 0, 'particle', {
+            lifespan: 500,
+            speed: { min: 50, max: 200 },
+            angle: { min: 0, max: 360 },
+            scale: { start: 1, end: 0 },
+            blendMode: 'ADD',
+            emitting: false
+        });
+
+        // --- PLAYER ---
         this.player = new Player(this, 400, 550, this.bullets);
 
-        // Tampilkan teks skor di pojok kiri atas
-        this.scoreText = this.add.text(16, 16, "Score: 0", {
-            fontSize: "32px",
+        // --- UI ---
+        const fontStyle = {
+            fontFamily: '"Press Start 2P"',
+            fontSize: "20px",
             color: "#fff",
-        });
+        };
 
-        // Tampilkan teks Nyawa di pojok kanan atas
-        this.livesText = this.add.text(600, 16, `Lives: ${this.lives}`, {
-            fontSize: "32px",
-            color: "#ff0000", // Warna merah biar kelihatan penting
-        });
+        this.scoreText = this.add.text(20, 20, "SCORE: 0", fontStyle);
+        this.livesText = this.add.text(600, 20, `LIVES: ${this.lives}`, { ...fontStyle, color: "#ff4444" });
 
-        // Pengatur waktu (Timer) untuk memunculkan musuh setiap 1 detik (1000ms)
+        // --- TIMERS ---
         this.time.addEvent({
             delay: 1000,
             loop: true,
@@ -54,42 +77,61 @@ export default class MainScene extends Phaser.Scene {
             callbackScope: this,
         });
 
-        // Logika Tabrakan (Collision):
-        // 1. Jika peluru kena musuh, jalankan handleBulletEnemyCollision
+        // --- COLLISIONS ---
         this.physics.add.overlap(this.bullets, this.enemies, this.handleBulletEnemyCollision, undefined, this);
-        // 2. Jika pemain kena musuh, jalankan handlePlayerEnemyCollision
         this.physics.add.overlap(this.player, this.enemies, this.handlePlayerEnemyCollision, undefined, this);
     }
 
-    // update() dipanggil PULUHAN KALI per detik (setiap frame)
-    update() {
-        if (this.isGameOver) return; // Berhenti jika game sudah kalah
+    private createStarfield() {
+        // Background layer (slow, small)
+        this.add.particles(0, 0, 'star', {
+            x: { min: 0, max: 800 },
+            y: -50,
+            lifespan: 10000,
+            speedY: { min: 20, max: 50 },
+            scale: { min: 0.5, max: 1 },
+            alpha: { min: 0.2, max: 0.5 },
+            frequency: 100,
+            blendMode: 'ADD'
+        });
 
-        // Jalankan logika input & pergerakan pemain
+        // Foreground layer (faster, brighter)
+        this.add.particles(0, 0, 'star', {
+            x: { min: 0, max: 800 },
+            y: -50,
+            lifespan: 5000,
+            speedY: { min: 100, max: 150 },
+            scale: { min: 1, max: 1.5 },
+            alpha: { min: 0.5, max: 1 },
+            frequency: 300,
+            blendMode: 'ADD'
+        });
+    }
+
+    update() {
+        if (this.isGameOver) return;
+
         this.player.update();
 
-        // LOGIKA BARU: Cek setiap musuh
-        // Kita loop semua anggota di group enemies
         this.enemies.children.each((child: any) => {
             const enemy = child as Enemy;
-
-            // Jika musuh lewat batas bawah layar (600px + toleransi)
             if (enemy.y > 650) {
-                this.reduceLives(); // Kurangi nyawa
-                enemy.destroy();    // Hapus musuh
+                this.reduceLives();
+                enemy.destroy();
             }
-            return true; // Return true agar loop tidak berhenti (sebagai syarat tipe data Phaser)
+            return true;
         });
     }
 
     private reduceLives() {
-        this.lives--; // Kurangi 1
-        this.livesText.setText(`Lives: ${this.lives}`); // Update teks
+        this.lives--;
+        this.livesText.setText(`LIVES: ${this.lives}`);
 
-        // Efek visual layar berkedip merah sedikit
+        // Screen shake on damage
+        this.cameras.main.shake(300, 0.01);
+        // Flash red
         this.cameras.main.flash(200, 255, 0, 0);
 
-        // Cek jika nyawa habis
         if (this.lives <= 0) {
             this.handleGameOver();
         }
@@ -97,53 +139,67 @@ export default class MainScene extends Phaser.Scene {
 
     private spawnEnemy() {
         if (this.isGameOver) return;
-
-        // Pilih posisi horizontal (x) secara acak dari 50 sampai 750
         const x = Phaser.Math.Between(50, 750);
-        // Buat musuh baru di atas layar (y = -50)
         const enemy = new Enemy(this, x, -50);
-        // Masukkan musuh ke dalam group musuh
         this.enemies.add(enemy);
 
-        // Paksa musuh turun setelah masuk group
+        // Enemy spawn effect (pop in)
+        this.tweens.add({
+            targets: enemy,
+            scale: { from: 0, to: 1 },
+            duration: 400,
+            ease: 'Back.out'
+        });
+
         const enemyBody = enemy.body as Phaser.Physics.Arcade.Body;
         if (enemyBody) {
-            enemyBody.setVelocityY(150); // Pastikan musuh turun
+            enemyBody.setVelocityY(150);
         }
     }
 
-    // Fungsi yang dipanggil saat peluru mengenai musuh
     private handleBulletEnemyCollision(bulletObj: any, enemyObj: any) {
-        bulletObj.destroy(); // Hapus peluru
-        enemyObj.destroy();  // Hapus musuh
+        // Explosion Effect
+        this.createExplosion(enemyObj.x, enemyObj.y);
 
-        this.score += 10;                     // Tambah skor 10
-        this.scoreText.setText(`Score: ${this.score}`); // Update teks skor
+        bulletObj.destroy();
+        enemyObj.destroy();
+
+        this.score += 10;
+        this.scoreText.setText(`SCORE: ${this.score}`);
+
+        // Score pop effect
+        this.tweens.add({
+            targets: this.scoreText,
+            scale: { from: 1.5, to: 1 },
+            duration: 200,
+            ease: 'Back.out'
+        });
     }
 
-    // Fungsi yang dipanggil saat pemain menabrak musuh (INSTANT GAME OVER)
+    private createExplosion(x: number, y: number) {
+        this.explosionEmitter.explode(20, x, y);
+        this.cameras.main.shake(100, 0.005);
+    }
+
     private handlePlayerEnemyCollision(_player: any, _enemy: any) {
+        this.createExplosion(_player.x, _player.y);
         this.handleGameOver();
     }
 
-    // Fungsi sentral untuk mengurus Game Over
     private handleGameOver() {
-        // Cek supaya tidak dijalankan berkali-kali
         if (this.isGameOver) return;
 
-        this.isGameOver = true;   // Set status Game Over
-        this.physics.pause();     // Hentikan semua gerakan fisika
+        this.isGameOver = true;
+        this.physics.pause();
+        this.player.setTint(0xff0000);
 
-        this.player.setTint(0xff0000); // Beri warna merah pada pemain
-
-        // Tampilkan teks Game Over di tengah layar
-        this.add.text(400, 300, "GAME OVER\nKlik untuk Ulang", {
-            fontSize: "64px",
+        this.add.text(400, 300, "GAME OVER\nClick to Restart", {
+            fontFamily: '"Press Start 2P"',
+            fontSize: "40px",
             color: "#ff0000",
             align: "center"
         }).setOrigin(0.5);
 
-        // Jika pemain klik mouse/layar, game diulang
         this.input.on("pointerdown", () => {
             this.scene.restart();
         });

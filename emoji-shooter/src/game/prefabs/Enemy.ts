@@ -16,6 +16,19 @@ export default class Enemy extends Phaser.GameObjects.Text {
         body.setOffset(2, 2);
         // Musuh bergerak turun ke bawah (kecepatan 150)
         body.setVelocityY(150);
+
+        // --- IDLE ANIMATION ---
+        // Wobble effect
+        scene.tweens.add({
+            targets: this,
+            angle: { from: -5, to: 5 },
+            scaleX: { from: 0.9, to: 1.1 },
+            scaleY: { from: 1.1, to: 0.9 },
+            duration: 500,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+        });
     }
 
     // update() kita kosongkan karena pengecekan posisi akan dilakukan oleh MainScene

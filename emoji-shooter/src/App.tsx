@@ -5,7 +5,7 @@ function App() {
     <div className="w-screen h-screen bg-black flex items-center justify-center">
       <div className="relative">
         <h1 className="text-center text-purple-400 text-xl mb-2">
-          Emoji Shooter 👾
+          Tembak dor
         </h1>
 
         <GameContainer />

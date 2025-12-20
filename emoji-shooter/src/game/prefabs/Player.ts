@@ -6,10 +6,11 @@ export default class Player extends Phaser.GameObjects.Text {
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
     private spaceKey!: Phaser.Input.Keyboard.Key;
     private bulletsGroup: Phaser.Physics.Arcade.Group;
+    private trailEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
 
     constructor(scene: Phaser.Scene, x: number, y: number, bulletsGroup: Phaser.Physics.Arcade.Group) {
-        // Panggil super() untuk membuat objek teks berupa emoji 😎 dengan ukuran 40px
-        super(scene, x, y, "😎", { fontSize: "40px" });
+        // Panggil super() untuk membuat objek teks berupa emoji 👆 dengan ukuran 40px
+        super(scene, x, y, "👆", { fontSize: "40px" });
 
         // Atur origin ke 0.5 agar posisi (x,y) berada tepat di tengah emoji
         this.setOrigin(0.5);
@@ -35,6 +36,19 @@ export default class Player extends Phaser.GameObjects.Text {
         body.setSize(30, 30);
         // Geser sedikit posisi kotak tabrakannya agar presisi di tengah
         body.setOffset(5, 5);
+
+        // --- TRAIL EFFECT ---
+        // Create a particle trail that follows the player
+        this.trailEmitter = scene.add.particles(0, 0, 'particle', {
+            speed: 100,
+            scale: { start: 1, end: 0 },
+            alpha: { start: 0.5, end: 0 },
+            lifespan: 300,
+            blendMode: 'ADD',
+            frequency: 50,
+            follow: this, // Follow this object
+            followOffset: { x: 0, y: 20 }
+        });
     }
 
     update() {
@@ -47,12 +61,21 @@ export default class Player extends Phaser.GameObjects.Text {
         // Setel kecepatan horizontal ke 0 setiap frame (agar berhenti jika tombol dilepas)
         body.setVelocityX(0);
 
+        // Target rotation (tilt)
+        let targetAngle = 0;
+
         // Logika Gerak: Cek tombol panah kiri/kanan
         if (this.cursors.left?.isDown) {
             body.setVelocityX(-300); // Gerak ke kiri
+            targetAngle = -15; // Miring kiri
         } else if (this.cursors.right?.isDown) {
             body.setVelocityX(300); // Gerak ke kanan
+            targetAngle = 15; // Miring kanan
         }
+
+        // --- TILT EFFECT ---
+        // Smoothly interpolate current angle to target angle
+        this.angle = Phaser.Math.Linear(this.angle, targetAngle, 0.2);
 
         // Logika Tembak: Jika tombol Space baru saja ditekan
         if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
@@ -71,5 +94,16 @@ export default class Player extends Phaser.GameObjects.Text {
         if (bulletBody) {
             bulletBody.setVelocityY(-600);
         }
+
+        // --- RECOIL EFFECT ---
+        // Squish the player slightly
+        this.scene.tweens.add({
+            targets: this,
+            scaleY: 0.8,
+            scaleX: 1.2,
+            duration: 50,
+            yoyo: true, // Go back to normal
+            ease: 'Quad.out'
+        });
     }
 }
