@@ -4,6 +4,7 @@ import Enemy from "../prefabs/Enemy";
 import ZigzagEnemy from "../prefabs/ZigzagEnemy";
 import TankEnemy from "../prefabs/TankEnemy";
 import ShooterEnemy from "../prefabs/ShooterEnemy";
+import Boss from "../prefabs/Boss";
 import PowerUp from "../prefabs/PowerUp";
 import type { PowerUpType } from "../prefabs/PowerUp";
 import { GAME, EFFECTS, UI, POWERUPS } from "../GameConfig";
@@ -132,12 +133,12 @@ export default class MainScene extends Phaser.Scene {
             color: UI.SCORE.COLOR,
         };
 
-        this.scoreText = this.add.text(20, 20, "SCORE: 0", fontStyle);
-        this.livesText = this.add.text(this.scale.width - 200, 20, `LIVES: ${this.lives}`,
+        this.scoreText = this.add.text(20, 20, "SKOR: 0", fontStyle);
+        this.livesText = this.add.text(this.scale.width - 200, 20, `NYAWA: ${this.lives}`,
             { ...fontStyle, color: "#ff4444" });
 
         // Wave display
-        this.waveText = this.add.text(this.scale.width / 2, 20, `WAVE ${this.wave}`,
+        this.waveText = this.add.text(this.scale.width / 2, 20, `GELOMBANG ${this.wave}`,
             { ...fontStyle, color: "#00ffff" }).setOrigin(0.5, 0);
 
         // Combo display
@@ -225,14 +226,14 @@ export default class MainScene extends Phaser.Scene {
         bg.fillRect(0, 0, width, height);
 
         // Pause title
-        const title = this.add.text(width / 2, height / 2 - 80, "PAUSED", {
+        const title = this.add.text(width / 2, height / 2 - 80, "JEDA", {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "48px",
             color: "#fff"
         }).setOrigin(0.5);
 
         // Resume button
-        const resumeBtn = this.add.text(width / 2, height / 2, "▶ RESUME", {
+        const resumeBtn = this.add.text(width / 2, height / 2, "▶ LANJUT", {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "24px",
             color: "#00ff00"
@@ -243,7 +244,7 @@ export default class MainScene extends Phaser.Scene {
         resumeBtn.on('pointerdown', () => this.resumeGame());
 
         // Restart button
-        const restartBtn = this.add.text(width / 2, height / 2 + 50, "↻ RESTART", {
+        const restartBtn = this.add.text(width / 2, height / 2 + 50, "↻ ULANG", {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "24px",
             color: "#ffff00"
@@ -257,7 +258,7 @@ export default class MainScene extends Phaser.Scene {
         });
 
         // Hint
-        const hint = this.add.text(width / 2, height / 2 + 120, "Press ESC to resume", {
+        const hint = this.add.text(width / 2, height / 2 + 120, "Tekan ESC untuk lanjut", {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "12px",
             color: "#888"
@@ -308,7 +309,7 @@ export default class MainScene extends Phaser.Scene {
 
     private showWaveAnnouncement(): void {
         const text = this.add.text(this.scale.width / 2, this.scale.height / 2,
-            `WAVE ${this.wave}`, {
+            `GELOMBANG ${this.wave}`, {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "48px",
             color: "#00ffff",
@@ -329,9 +330,50 @@ export default class MainScene extends Phaser.Scene {
     private checkWaveComplete(): void {
         if (this.enemiesKilledThisWave >= GAME.WAVE.ENEMIES_PER_WAVE) {
             this.wave++;
-            this.waveText.setText(`WAVE ${this.wave}`);
-            this.startWave();
+            this.waveText.setText(`GELOMBANG ${this.wave}`);
+
+            // Spawn boss every 5 waves
+            if (this.wave % GAME.WAVE.BOSS_EVERY_N_WAVES === 0) {
+                this.spawnBoss();
+            } else {
+                this.startWave();
+            }
         }
+    }
+
+    private spawnBoss(): void {
+        // Pause enemy spawning during boss
+        if (this.spawnTimer) this.spawnTimer.paused = true;
+
+        // Boss announcement
+        const bossText = this.add.text(this.scale.width / 2, this.scale.height / 2,
+            "⚠️ BOSS INCOMING ⚠️", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "32px",
+            color: "#ff0000",
+            stroke: "#000",
+            strokeThickness: 4
+        }).setOrigin(0.5);
+
+        this.tweens.add({
+            targets: bossText,
+            scale: { from: 0, to: 1.5 },
+            duration: 1000,
+            yoyo: true,
+            onComplete: () => {
+                bossText.destroy();
+
+                // Spawn boss
+                const boss = new Boss(
+                    this,
+                    this.scale.width / 2,
+                    -100,
+                    this.enemyBullets,
+                    this.player
+                );
+                this.enemies.add(boss as any);
+            }
+        });
     }
 
     // ==================== COMBO SYSTEM ====================
@@ -350,7 +392,7 @@ export default class MainScene extends Phaser.Scene {
     private updateComboDisplay(): void {
         if (this.combo >= 2) {
             const multiplier = Math.min(this.combo, GAME.COMBO.MAX_MULTIPLIER);
-            this.comboText.setText(`COMBO x${multiplier}`);
+            this.comboText.setText(`KOMBO x${multiplier}`);
             this.comboText.setAlpha(1);
 
             // Pop effect
@@ -439,6 +481,7 @@ export default class MainScene extends Phaser.Scene {
         switch (type) {
             case "DOUBLE_SHOT":
                 this.hasDoubleShot = true;
+                this.player.hasDoubleShot = true;
                 break;
             case "SHIELD":
                 this.hasShield = true;
@@ -455,6 +498,7 @@ export default class MainScene extends Phaser.Scene {
                 break;
             case "MULTI_SHOT":
                 this.hasMultiShot = true;
+                this.player.hasMultiShot = true;
                 break;
             case "EXTRA_LIFE":
                 this.triggerExtraLife();
@@ -473,6 +517,7 @@ export default class MainScene extends Phaser.Scene {
         switch (type) {
             case "DOUBLE_SHOT":
                 this.hasDoubleShot = false;
+                this.player.hasDoubleShot = false;
                 break;
             case "SHIELD":
                 this.hasShield = false;
@@ -497,6 +542,7 @@ export default class MainScene extends Phaser.Scene {
                 break;
             case "MULTI_SHOT":
                 this.hasMultiShot = false;
+                this.player.hasMultiShot = false;
                 break;
         }
         this.activePowerUps.delete(type);
@@ -551,7 +597,7 @@ export default class MainScene extends Phaser.Scene {
 
     private triggerExtraLife(): void {
         this.lives++;
-        this.livesText.setText(`LIVES: ${this.lives}`);
+        this.livesText.setText(`NYAWA: ${this.lives}`);
 
         // Heart animation
         this.cameras.main.flash(200, 255, 100, 100, false);
@@ -681,7 +727,7 @@ export default class MainScene extends Phaser.Scene {
     // ==================== UTILITIES ====================
     private reduceLives(): void {
         this.lives--;
-        this.livesText.setText(`LIVES: ${this.lives}`);
+        this.livesText.setText(`NYAWA: ${this.lives}`);
         this.cameras.main.shake(300, 0.01);
         this.cameras.main.flash(200, 255, 0, 0);
 
@@ -691,7 +737,7 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private updateScoreDisplay(): void {
-        this.scoreText.setText(`SCORE: ${this.score}`);
+        this.scoreText.setText(`SKOR: ${this.score}`);
         this.tweens.add({
             targets: this.scoreText,
             scale: { from: UI.SCORE.POP_SCALE, to: 1 },
@@ -736,7 +782,7 @@ export default class MainScene extends Phaser.Scene {
         this.player.setTint(0xff0000);
 
         // Game over text with stats
-        const gameOverText = `GAME OVER\n\nFinal Score: ${this.score}\nWave: ${this.wave}\nMax Combo: ${this.maxCombo}x\n\nClick to Restart`;
+        const gameOverText = `PERMAINAN SELESAI\n\nSkor Akhir: ${this.score}\nGelombang: ${this.wave}\nKombo Maks: ${this.maxCombo}x\n\nKlik untuk Ulang`;
 
         this.add.text(this.scale.width / 2, this.scale.height / 2, gameOverText, {
             fontFamily: UI.FONT_FAMILY,

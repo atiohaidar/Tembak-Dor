@@ -31,6 +31,11 @@ export default class Player extends Phaser.GameObjects.Text {
     private boundHandleVirtualShoot: () => void;
     private boundHandleToggleAimMode: (useCursor: boolean) => void;
 
+    // Power-up modifiers (set by MainScene)
+    public hasDoubleShot: boolean = false;
+    public hasMultiShot: boolean = false;
+    public speedMultiplier: number = 1;
+
     constructor(scene: Phaser.Scene, x: number, y: number, bulletsGroup: Phaser.Physics.Arcade.Group) {
         super(scene, x, y, PLAYER.EMOJI, { fontSize: PLAYER.FONT_SIZE });
 
@@ -127,9 +132,9 @@ export default class Player extends Phaser.GameObjects.Text {
         // Normalize diagonal movement
         const len = Math.sqrt(vx * vx + vy * vy);
         if (len > 0) {
-            // Sprint: hold Shift for 1.5x speed
+            // Sprint: hold Shift for 1.5x speed, also apply power-up multiplier
             const sprintMultiplier = this.shiftKey?.isDown ? 1.5 : 1;
-            const speed = PLAYER.MOVE_SPEED * sprintMultiplier;
+            const speed = PLAYER.MOVE_SPEED * sprintMultiplier * this.speedMultiplier;
             vx = (vx / len) * speed;
             vy = (vy / len) * speed;
         }
@@ -162,9 +167,32 @@ export default class Player extends Phaser.GameObjects.Text {
         const spawnX = this.x + Math.cos(angle) * offsetDistance;
         const spawnY = this.y + Math.sin(angle) * offsetDistance;
 
-        const bullet = new Bullet(this.scene, spawnX, spawnY, angle);
-        this.bulletsGroup.add(bullet);
-        bullet.launch();
+        // Determine bullet count and spread based on power-ups
+        let bulletCount = 1;
+        let spreadAngle = 0;
+
+        if (this.hasMultiShot) {
+            bulletCount = 3;
+            spreadAngle = 0.3; // ~17 degrees
+        } else if (this.hasDoubleShot) {
+            bulletCount = 2;
+            spreadAngle = 0.15;
+        }
+
+        // Spawn bullets
+        for (let i = 0; i < bulletCount; i++) {
+            let bulletAngle = angle;
+            if (bulletCount > 1) {
+                // Spread bullets evenly
+                const offset = (i - (bulletCount - 1) / 2) * spreadAngle;
+                bulletAngle = angle + offset;
+            }
+            const bx = this.x + Math.cos(bulletAngle) * offsetDistance;
+            const by = this.y + Math.sin(bulletAngle) * offsetDistance;
+            const bullet = new Bullet(this.scene, bx, by, bulletAngle);
+            this.bulletsGroup.add(bullet);
+            bullet.launch();
+        }
 
         // Muzzle flash
         const flash = this.scene.add.circle(

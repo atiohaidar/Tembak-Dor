@@ -129,22 +129,22 @@ export const UI = {
 
 // ==================== GAME ====================
 export const GAME = {
-    SPAWN_INTERVAL: 1000,  // ms between enemy spawns (base)
+    SPAWN_INTERVAL: 1800,  // ms between enemy spawns (base) - lebih lambat di awal
     KILL_SCORE: 10,
     STARTING_LIVES: 3,
 
     // Wave System
     WAVE: {
-        ENEMIES_PER_WAVE: 10,
-        SPAWN_RATE_DECREASE: 100,    // ms faster per wave
-        MIN_SPAWN_INTERVAL: 400,     // fastest spawn rate
-        ENEMY_SPEED_INCREASE: 20,    // faster enemies per wave
+        ENEMIES_PER_WAVE: 8,             // lebih sedikit musuh per wave
+        SPAWN_RATE_DECREASE: 80,         // ms lebih cepat per wave (gradual)
+        MIN_SPAWN_INTERVAL: 500,         // fastest spawn rate
+        ENEMY_SPEED_INCREASE: 15,        // lebih lambat peningkatan kecepatan
         BOSS_EVERY_N_WAVES: 5
     },
 
     // Combo System
     COMBO: {
-        DECAY_TIME: 2000,            // ms before combo resets
+        DECAY_TIME: 2500,                // lebih lama decay untuk casual play
         MAX_MULTIPLIER: 10,
         MULTIPLIERS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     }
