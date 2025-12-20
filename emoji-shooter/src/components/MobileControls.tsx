@@ -149,10 +149,10 @@ export default function MobileControls() {
                         onTouchEnd={() => handleJoystickEnd(setMoveStick)}
                         style={{
                             position: 'fixed',
-                            left: '30px',
-                            bottom: '30px',
-                            width: '120px',
-                            height: '120px',
+                            left: '5vw',
+                            bottom: '5vw',
+                            width: '24vw',
+                            height: '24vw',
                             borderRadius: '50%',
                             background: 'rgba(255, 255, 255, 0.15)',
                             border: '3px solid rgba(255, 255, 255, 0.3)',
@@ -166,12 +166,12 @@ export default function MobileControls() {
                         {/* Joystick Knob */}
                         <div
                             style={{
-                                width: '50px',
-                                height: '50px',
+                                width: '35%',
+                                height: '35%',
                                 borderRadius: '50%',
                                 background: 'rgba(255, 255, 255, 0.5)',
                                 boxShadow: '0 0 10px rgba(255, 255, 255, 0.5)',
-                                transform: `translate(${moveStick.x * 35}px, ${moveStick.y * 35}px)`,
+                                transform: `translate(${moveStick.x * 6}vw, ${moveStick.y * 6}vw)`,
                                 transition: moveStick.active ? 'none' : 'transform 0.1s ease-out'
                             }}
                         />
@@ -193,10 +193,10 @@ export default function MobileControls() {
                             onTouchEnd={() => handleJoystickEnd(setAimStick)}
                             style={{
                                 position: 'fixed',
-                                right: '30px',
-                                bottom: '30px',
-                                width: '120px',
-                                height: '120px',
+                                right: '5vw',
+                                bottom: '5vw',
+                                width: '24vw',
+                                height: '24vw',
                                 borderRadius: '50%',
                                 background: 'rgba(255, 100, 100, 0.15)',
                                 border: '3px solid rgba(255, 100, 100, 0.3)',
@@ -210,12 +210,12 @@ export default function MobileControls() {
                             {/* Joystick Knob */}
                             <div
                                 style={{
-                                    width: '50px',
-                                    height: '50px',
+                                    width: '35%',
+                                    height: '35%',
                                     borderRadius: '50%',
                                     background: 'rgba(255, 100, 100, 0.5)',
                                     boxShadow: '0 0 10px rgba(255, 100, 100, 0.5)',
-                                    transform: `translate(${aimStick.x * 35}px, ${aimStick.y * 35}px)`,
+                                    transform: `translate(${aimStick.x * 6}vw, ${aimStick.y * 6}vw)`,
                                     transition: aimStick.active ? 'none' : 'transform 0.1s ease-out'
                                 }}
                             />
@@ -234,10 +234,10 @@ export default function MobileControls() {
                         onTouchStart={handleShoot}
                         style={{
                             position: 'fixed',
-                            right: '30px',
-                            bottom: '180px',
-                            width: '80px',
-                            height: '80px',
+                            right: '32vw', // Spaced from aim/toggle buttons
+                            bottom: '5vw',
+                            width: '18vw',
+                            height: '18vw',
                             borderRadius: '50%',
                             background: 'linear-gradient(135deg, #ff6b6b 0%, #ff4757 100%)',
                             border: '4px solid rgba(255, 255, 255, 0.3)',

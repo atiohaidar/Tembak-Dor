@@ -4,10 +4,11 @@ import Bullet from "../prefabs/Bullet";
 import Boss from "../prefabs/Boss";
 import PowerUp from "../prefabs/PowerUp";
 import type { PowerUpType } from "../prefabs/PowerUp";
-import { GAME, UI, POWERUPS } from "../GameConfig";
+import { GAME, UI } from "../GameConfig";
 import EffectManager from "../managers/EffectManager";
 import WaveManager from "../managers/WaveManager";
 import UIManager from "../managers/UIManager";
+import PowerUpManager from "../managers/PowerUpManager";
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
@@ -20,6 +21,7 @@ export default class MainScene extends Phaser.Scene {
     public effectManager!: EffectManager;
     public waveManager!: WaveManager;
     public uiManager!: UIManager;
+    public powerUpManager!: PowerUpManager;
 
     private score: number = 0;
     private lives: number = GAME.STARTING_LIVES;
@@ -31,14 +33,6 @@ export default class MainScene extends Phaser.Scene {
     private comboDecayTimer: number = 0;
     private maxCombo: number = 0;
 
-    // Power-up states
-    private activePowerUps: Map<PowerUpType, Phaser.Time.TimerEvent> = new Map();
-    private hasShield: boolean = false;
-    private shieldGraphic: Phaser.GameObjects.Graphics | Phaser.GameObjects.Shape | null = null;
-    private hasDoubleShot: boolean = false;
-    private hasMultiShot: boolean = false;
-    private isTimeFreeze: boolean = false;
-    private speedMultiplier: number = 1;
 
     constructor() {
         super("MainScene");
@@ -72,6 +66,15 @@ export default class MainScene extends Phaser.Scene {
             () => this.scene.restart() // onRestart
         );
 
+        // 4. PowerUp Manager
+        this.powerUpManager = new PowerUpManager(
+            this,
+            this.powerUps,
+            this.enemies,
+            this.enemyBullets,
+            this.player
+        );
+
         // Initial UI Update
         this.uiManager.updateScore(this.score);
         this.uiManager.updateLives(this.lives);
@@ -98,17 +101,25 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+    public addScore(amount: number): void {
+        this.score += amount;
+        this.uiManager.updateScore(this.score);
+    }
+
+    public addLife(): void {
+        this.lives++;
+        this.uiManager.updateLives(this.lives);
+    }
+
     private resetGameState(): void {
         this.isGameOver = false;
         this.score = 0;
         this.lives = GAME.STARTING_LIVES;
         this.combo = 0;
         this.maxCombo = 0;
-        this.hasShield = false;
-        this.hasDoubleShot = false;
-        this.speedMultiplier = 1;
-        this.activePowerUps.clear();
         this.isPaused = false;
+
+        if (this.powerUpManager) this.powerUpManager.reset();
 
         // Managers are reset when re-created in create(), or we could add reset methods.
         // Since scene.restart() re-runs create(), new managers are created.
@@ -268,169 +279,14 @@ export default class MainScene extends Phaser.Scene {
 
 
 
-    // ==================== POWER-UPS ====================
-    private spawnPowerUp(x: number, y: number): void {
-        if (Math.random() > POWERUPS.DROP_CHANCE) return;
 
-        const type = PowerUp.getRandomType();
-        const powerUp = new PowerUp(this, x, y, type);
-        this.powerUps.add(powerUp);
-    }
-
-    private handlePowerUpCollision(_player: any, powerUp: PowerUp): void {
-        const type = powerUp.powerUpType;
-
-        // Cancel existing timer if any
-        const existingTimer = this.activePowerUps.get(type);
-        if (existingTimer) existingTimer.destroy();
-
-        this.activatePowerUp(type, powerUp.getDuration());
-        this.effectManager.createFloatingText(powerUp.x, powerUp.y, type.replace("_", " "), "#00ff00");
-        powerUp.destroy();
-    }
-
-    private activatePowerUp(type: PowerUpType, duration: number): void {
-        switch (type) {
-            case "DOUBLE_SHOT":
-                this.hasDoubleShot = true;
-                this.player.hasDoubleShot = true;
-                break;
-            case "SHIELD":
-                this.hasShield = true;
-                // Store graphic from EffectManager
-                this.shieldGraphic = this.effectManager.showShieldEffect(this.player.x, this.player.y);
-                break;
-            case "SPEED_BOOST":
-                this.speedMultiplier = POWERUPS.TYPES.SPEED_BOOST.multiplier;
-                break;
-            case "BOMB":
-                this.triggerBomb();
-                return; // No duration
-            case "TIME_FREEZE":
-                this.triggerTimeFreeze();
-                break;
-            case "MULTI_SHOT":
-                this.hasMultiShot = true;
-                this.player.hasMultiShot = true;
-                break;
-            case "EXTRA_LIFE":
-                this.triggerExtraLife();
-                return; // No duration
-        }
-
-        if (duration > 0) {
-            const timer = this.time.delayedCall(duration, () => {
-                this.deactivatePowerUp(type);
-            });
-            this.activePowerUps.set(type, timer);
-        }
-    }
-
-    private deactivatePowerUp(type: PowerUpType): void {
-        switch (type) {
-            case "DOUBLE_SHOT":
-                this.hasDoubleShot = false;
-                this.player.hasDoubleShot = false;
-                break;
-            case "SHIELD":
-                this.hasShield = false;
-                if (this.shieldGraphic) {
-                    this.shieldGraphic.destroy();
-                    this.shieldGraphic = null;
-                }
-                break;
-            case "SPEED_BOOST":
-                this.speedMultiplier = 1;
-                break;
-            case "TIME_FREEZE":
-                this.isTimeFreeze = false;
-                // Restore enemy speeds
-                this.enemies.children.each((enemy: any) => {
-                    const body = enemy.body as Phaser.Physics.Arcade.Body;
-                    if (body) {
-                        body.velocity.y /= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
-                    }
-                    return true;
-                });
-                break;
-            case "MULTI_SHOT":
-                this.hasMultiShot = false;
-                this.player.hasMultiShot = false;
-                break;
-        }
-        this.activePowerUps.delete(type);
-    }
-
-    private triggerBomb(): void {
-        // Flash screen
-        this.cameras.main.flash(500, 255, 255, 255);
-        this.cameras.main.shake(300, 0.02);
-
-        // Destroy all enemies
-        this.enemies.children.each((enemy: any) => {
-            if (enemy.active) {
-                this.effectManager.createExplosion(enemy.x, enemy.y);
-                this.score += enemy.scoreValue || GAME.KILL_SCORE;
-                enemy.destroy();
-                this.waveManager.enemiesKilledThisWave++;
-            }
-            return true;
-        });
-
-        this.uiManager.updateScore(this.score);
-        this.waveManager.checkWaveComplete();
-    }
-
-    private triggerTimeFreeze(): void {
-        this.isTimeFreeze = true;
-
-        // Visual effect - tint screen blue
-        this.cameras.main.flash(200, 100, 100, 255, false);
-
-        // Slow down all enemies
-        this.enemies.children.each((enemy: any) => {
-            const body = enemy.body as Phaser.Physics.Arcade.Body;
-            if (body) {
-                body.velocity.y *= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
-            }
-            return true;
-        });
-
-        // Slow enemy bullets
-        this.enemyBullets.children.each((bullet: any) => {
-            const body = bullet.body as Phaser.Physics.Arcade.Body;
-            if (body) {
-                body.velocity.scale(POWERUPS.TYPES.TIME_FREEZE.slowFactor);
-            }
-            return true;
-        });
-    }
-
-    private triggerExtraLife(): void {
-        this.lives++;
-        this.uiManager.updateLives(this.lives);
-    }
 
     // ==================== UPDATE ====================
     update(time: number, delta: number): void {
         if (this.isGameOver) return;
 
         this.player.update();
-
-        // Update shield position
-        if (this.hasShield) {
-            // Shield effect is handled by EffectManager, but moving it is tricky if we don't store reference.
-            // EffectManager.showShieldEffect returns a graphic.
-            // We should store it in EffectManager or MainScene?
-            // MainScene previously stored `shieldGraphic`. 
-            // I should probably move shield logic entirely to Player or EffectManager.
-            // For now, let's just not update position or assume EffectManager handles it?
-            // EffectManager doesn't preserve reference unless we modify it.
-            // Let's modify MainScene to store the graphic returned by EffectManager.
-            if (this.shieldGraphic && this.shieldGraphic.active) {
-                this.shieldGraphic.setPosition(this.player.x, this.player.y);
-            }
-        }
+        if (this.powerUpManager) this.powerUpManager.update(time, delta);
 
         // Combo decay
         if (this.combo > 0) {
@@ -455,14 +311,6 @@ export default class MainScene extends Phaser.Scene {
         this.enemyBullets.children.each((bullet: any) => {
             if (bullet.active && (bullet.y > height + 50 || bullet.y < -50)) {
                 bullet.destroy();
-            }
-            return true;
-        });
-
-        // Clean up power-ups
-        this.powerUps.children.each((powerUp: any) => {
-            if (powerUp.active && powerUp.y > height + 50) {
-                powerUp.destroy();
             }
             return true;
         });
@@ -503,20 +351,15 @@ export default class MainScene extends Phaser.Scene {
         this.waveManager.checkWaveComplete();
 
         // Chance to spawn power-up
-        this.spawnPowerUp(enemyObj.x, enemyObj.y);
+        if (this.powerUpManager) this.powerUpManager.spawnPowerUp(enemyObj.x, enemyObj.y);
 
         enemyObj.destroy();
     }
 
     private handlePlayerEnemyCollision(_player: any, enemy: any): void {
-        if (this.hasShield) {
+        if (this.powerUpManager && this.powerUpManager.hasShield) {
             // Shield absorbs hit
-            this.hasShield = false;
-            // Shield graphic removal is handled by update() check or deactivatePowerUp logic if we had duration
-            // But since it's one-time hit, we manually remove it or deactivate powerup?
-            // "SHIELD" powerup might have duration or hit-count. Code implies hit-count (1 hit).
-            // We should call deactivatePowerUp('SHIELD') to clean up logic/UI.
-            this.deactivatePowerUp("SHIELD");
+            this.powerUpManager.deactivatePowerUp("SHIELD");
 
             this.effectManager.createExplosion(enemy.x, enemy.y);
             enemy.destroy();
@@ -530,13 +373,17 @@ export default class MainScene extends Phaser.Scene {
     private handleEnemyBulletCollision(_player: any, bullet: any): void {
         bullet.destroy();
 
-        if (this.hasShield) {
-            this.deactivatePowerUp("SHIELD");
+        if (this.powerUpManager && this.powerUpManager.hasShield) {
+            this.powerUpManager.deactivatePowerUp("SHIELD");
             return;
         }
 
         this.reduceLives();
         this.resetCombo();
+    }
+
+    private handlePowerUpCollision(_player: any, powerUp: PowerUp): void {
+        if (this.powerUpManager) this.powerUpManager.collect(powerUp);
     }
 
     // ==================== UTILITIES ====================

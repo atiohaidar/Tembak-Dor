@@ -241,11 +241,7 @@ export default class UIManager {
 
     public showTutorial(): void {
         // Pause the game via MainScene method
-        if (this.scene instanceof MainScene) {
-            this.scene.setPaused(true);
-        } else {
-            this.scene.physics.pause();
-        }
+        this.scene.setPaused(true);
 
         const width = this.scene.scale.width;
         const height = this.scene.scale.height;
@@ -302,19 +298,11 @@ export default class UIManager {
         }
 
         // Resume game via MainScene
-        if (this.scene instanceof MainScene) {
-            this.scene.setPaused(false);
-            // If it's the very first time, we might need to manually start the wave if it wasn't running?
-            // But setPaused(false) should resume WaveManager.
-            // If wave hasn't started, WaveManager logic handles it.
-            // Actually, MainScene.create calls showTutorial OR startWave.
-            // If showTutorial was called, wave hasn't started.
-            // So we need to tell MainScene to start the game.
-            if (this.scene.waveManager && this.scene.waveManager.wave === 1 && this.scene.waveManager.enemiesKilledThisWave === 0) {
-                this.scene.waveManager.startWave();
-            }
-        } else {
-            this.scene.physics.resume();
+        this.scene.setPaused(false);
+
+        // If it's the very first time, start the wave if needed
+        if (this.scene.waveManager && this.scene.waveManager.wave === 1 && this.scene.waveManager.enemiesKilledThisWave === 0) {
+            this.scene.waveManager.startWave();
         }
     }
 
