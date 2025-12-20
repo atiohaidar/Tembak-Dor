@@ -189,9 +189,12 @@ export default class Player extends Phaser.GameObjects.Text {
             }
             const bx = this.x + Math.cos(bulletAngle) * offsetDistance;
             const by = this.y + Math.sin(bulletAngle) * offsetDistance;
-            const bullet = new Bullet(this.scene, bx, by, bulletAngle);
-            this.bulletsGroup.add(bullet);
-            bullet.launch();
+
+            // OBJECT POOLING: Get reusing or create new
+            const bullet = this.bulletsGroup.get(bx, by) as Bullet;
+            if (bullet) {
+                bullet.fire(bx, by, bulletAngle);
+            }
         }
 
         // Muzzle flash

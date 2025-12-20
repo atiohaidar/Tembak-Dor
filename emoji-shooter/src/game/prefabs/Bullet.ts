@@ -2,14 +2,14 @@ import Phaser from "phaser";
 import { BULLET } from "../GameConfig";
 
 export default class Bullet extends Phaser.GameObjects.Text {
-    private launchAngle: number;
+    private launchAngle!: number;
     private trail: Phaser.GameObjects.Graphics;
     private trailPoints: { x: number; y: number }[] = [];
 
-    constructor(scene: Phaser.Scene, x: number, y: number, angle: number = -Math.PI / 2) {
+    constructor(scene: Phaser.Scene, x: number, y: number) {
         super(scene, x, y, BULLET.EMOJI, { fontSize: BULLET.FONT_SIZE });
 
-        this.launchAngle = angle;
+        this.launchAngle = 0; // Default
         this.setOrigin(0.5);
 
         scene.add.existing(this);
@@ -19,16 +19,25 @@ export default class Bullet extends Phaser.GameObjects.Text {
         body.setCircle(BULLET.HITBOX_RADIUS);
         body.setOffset(BULLET.HITBOX_OFFSET, BULLET.HITBOX_OFFSET);
 
-        this.rotation = angle + Math.PI / 2;
-
         // Create trail graphics
         this.trail = scene.add.graphics();
         this.trail.setBlendMode(Phaser.BlendModes.ADD);
     }
 
-    public launch(): void {
+    public fire(x: number, y: number, angle: number): void {
+        this.setPosition(x, y);
+        this.setActive(true);
+        this.setVisible(true);
+
+        // Reset properties
+        this.launchAngle = angle;
+        this.rotation = angle + Math.PI / 2;
+        this.trailPoints = [];
+        this.trail.clear();
+
         const body = this.body as Phaser.Physics.Arcade.Body;
         if (body) {
+            body.reset(x, y);
             const vx = Math.cos(this.launchAngle) * BULLET.SPEED;
             const vy = Math.sin(this.launchAngle) * BULLET.SPEED;
             body.setVelocity(vx, vy);
@@ -47,8 +56,12 @@ export default class Bullet extends Phaser.GameObjects.Text {
         // Draw trail with gradient
         this.drawTrail();
 
+        // Upkeep trail logic (only if we want specific trail behavior)
+        // Draw trail with gradient
+        this.drawTrail();
+
         // Destroy if out of bounds
-        this.checkBounds();
+        this.checkBounds(this.scene.scale.width, this.scene.scale.height);
     }
 
     private drawTrail(): void {
@@ -76,16 +89,24 @@ export default class Bullet extends Phaser.GameObjects.Text {
         }
     }
 
-    private checkBounds(): void {
-        const bounds = this.scene.scale;
-        const buffer = 50;
-
-        if (this.y < -buffer || this.y > bounds.height + buffer ||
-            this.x < -buffer || this.x > bounds.width + buffer) {
-            this.destroy();
+    private checkBounds(width: number, height: number): void {
+        if (this.x < -50 || this.x > width + 50 || this.y < -50 || this.y > height + 50) {
+            this.kill();
         }
     }
 
+    public kill(): void {
+        this.setActive(false);
+        this.setVisible(false);
+        this.trail.clear();
+        this.trailPoints = [];
+        // Stop physics
+        if (this.body) {
+            (this.body as Phaser.Physics.Arcade.Body).stop();
+        }
+    }
+
+    // Override destroy to clean up graphics when scene is destroyed
     destroy(fromScene?: boolean): void {
         if (this.trail) {
             this.trail.destroy();

@@ -99,7 +99,7 @@ export default function MobileControls() {
                 onClick={toggleVisibility}
                 style={{
                     position: 'fixed',
-                    top: '70px',
+                    top: '80px',
                     right: '20px',
                     zIndex: 1000,
                     background: visible ? 'rgba(100, 200, 100, 0.8)' : 'rgba(100, 100, 100, 0.8)',
@@ -121,7 +121,7 @@ export default function MobileControls() {
                 onClick={toggleAimMode}
                 style={{
                     position: 'fixed',
-                    top: '110px',
+                    top: '120px',
                     right: '20px',
                     zIndex: 1000,
                     background: cursorAim

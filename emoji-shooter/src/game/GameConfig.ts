@@ -107,6 +107,20 @@ export const EFFECTS = {
 export const UI = {
     FONT_FAMILY: '"Press Start 2P"',
 
+    HUD_HEIGHT: 60,
+
+    COLORS: {
+        PANEL_BG: 0x000000,
+        PANEL_ALPHA: 0.8,
+        PROGRESS_BAR_BG: 0x333333,
+        PROGRESS_BAR_FILL: 0x00ff00,
+        PROGRESS_BAR_BORDER: 0xffffff
+    },
+
+    ICONS: {
+        HEART: "❤️"
+    },
+
     SCORE: {
         FONT_SIZE: "20px",
         COLOR: "#fff",
@@ -115,7 +129,7 @@ export const UI = {
     },
 
     LIVES: {
-        FONT_SIZE: "20px",
+        FONT_SIZE: "24px",
         COLOR: "#ff4444"
     },
 

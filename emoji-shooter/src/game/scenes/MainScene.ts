@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import Player from "../prefabs/Player";
+import Bullet from "../prefabs/Bullet";
 import Enemy from "../prefabs/Enemy";
 import ZigzagEnemy from "../prefabs/ZigzagEnemy";
 import TankEnemy from "../prefabs/TankEnemy";
@@ -39,6 +40,9 @@ export default class MainScene extends Phaser.Scene {
     private speedMultiplier: number = 1;
 
     // UI
+    private hudBackground!: Phaser.GameObjects.Graphics;
+    private progressBar!: Phaser.GameObjects.Container;
+    private progressBarFill!: Phaser.GameObjects.Graphics;
     private scoreText!: Phaser.GameObjects.Text;
     private livesText!: Phaser.GameObjects.Text;
     private waveText!: Phaser.GameObjects.Text;
@@ -129,7 +133,11 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private createGroups(): void {
-        this.bullets = this.physics.add.group({ runChildUpdate: true });
+        this.bullets = this.physics.add.group({
+            classType: Bullet,
+            runChildUpdate: true,
+            maxSize: 50 // Reuse up to 50 bullets
+        });
         this.enemies = this.physics.add.group({ runChildUpdate: true });
         this.enemyBullets = this.physics.add.group({ runChildUpdate: true });
         this.powerUps = this.physics.add.group({ runChildUpdate: true });
@@ -142,23 +150,86 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private createUI(): void {
+        const width = this.scale.width;
+
+        // 1. HUD Background Panel
+        this.hudBackground = this.add.graphics();
+        this.hudBackground.fillStyle(UI.COLORS.PANEL_BG, UI.COLORS.PANEL_ALPHA);
+        this.hudBackground.fillRect(0, 0, width, UI.HUD_HEIGHT);
+        this.hudBackground.setDepth(10); // Ensure it's above game elements
+
         const fontStyle = {
             fontFamily: UI.FONT_FAMILY,
             fontSize: UI.SCORE.FONT_SIZE,
             color: UI.SCORE.COLOR,
         };
 
+        // 2. Score (Left)
         this.scoreText = this.add.text(20, 20, "SKOR: 0", fontStyle);
-        this.livesText = this.add.text(this.scale.width - 200, 20, `NYAWA: ${this.lives}`,
-            { ...fontStyle, color: "#ff4444" });
+        this.scoreText.setDepth(11);
 
-        // Wave display
-        this.waveText = this.add.text(this.scale.width / 2, 20, `GELOMBANG ${this.wave}`,
-            { ...fontStyle, color: "#00ffff" }).setOrigin(0.5, 0);
+        // 3. Lives (Right) - Using Hearts
+        const hearts = UI.ICONS.HEART.repeat(this.lives);
+        this.livesText = this.add.text(width - 20, 20, hearts, {
+            ...fontStyle,
+            fontSize: UI.LIVES.FONT_SIZE
+        }).setOrigin(1, 0); // Align right
+        this.livesText.setDepth(11);
 
-        // Combo display
-        this.comboText = this.add.text(20, 50, "",
+        // 4. Wave Info (Center Top)
+        this.waveText = this.add.text(width / 2, 10, `GELOMBANG ${this.wave}`, {
+            ...fontStyle,
+            fontSize: "16px",
+            color: "#00ffff"
+        }).setOrigin(0.5, 0);
+        this.waveText.setDepth(11);
+
+        // 5. Wave Progress Bar (Center Bottom of HUD)
+        this.createProgressBar(width);
+
+        // Combo display (Below HUD)
+        this.comboText = this.add.text(20, UI.HUD_HEIGHT + 10, "",
             { ...fontStyle, fontSize: "16px", color: "#ffff00" });
+        this.comboText.setDepth(10);
+    }
+
+    private createProgressBar(width: number): void {
+        const barWidth = 300;
+        const barHeight = 6;
+        const barX = (width - barWidth) / 2;
+        const barY = 35;
+
+        // Container
+        this.progressBar = this.add.container(0, 0);
+        this.progressBar.setDepth(11);
+
+        // Background/Border
+        const bg = this.add.graphics();
+        bg.fillStyle(UI.COLORS.PROGRESS_BAR_BG, 1);
+        bg.fillRect(barX, barY, barWidth, barHeight);
+        bg.lineStyle(1, UI.COLORS.PROGRESS_BAR_BORDER, 0.5);
+        bg.strokeRect(barX, barY, barWidth, barHeight);
+        this.progressBar.add(bg);
+
+        // Fill
+        this.progressBarFill = this.add.graphics();
+        this.updateProgressBarFill(0); // Start empty
+        this.progressBar.add(this.progressBarFill);
+    }
+
+    private updateProgressBarFill(percentage: number): void {
+        this.progressBarFill.clear();
+
+        const width = this.scale.width;
+        const barWidth = 300;
+        const barHeight = 6;
+        const barX = (width - barWidth) / 2;
+        const barY = 35;
+
+        const fillWidth = Math.max(0, Math.min(percentage, 1)) * barWidth;
+
+        this.progressBarFill.fillStyle(UI.COLORS.PROGRESS_BAR_FILL, 1);
+        this.progressBarFill.fillRect(barX, barY, fillWidth, barHeight);
     }
 
     // ==================== TUTORIAL SYSTEM ====================
@@ -417,8 +488,30 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private handleResize(gameSize: Phaser.Structs.Size): void {
-        if (this.livesText) this.livesText.setX(gameSize.width - 200);
-        if (this.waveText) this.waveText.setX(gameSize.width / 2);
+        const width = gameSize.width;
+
+        // Resize HUD Background
+        if (this.hudBackground) {
+            this.hudBackground.clear();
+            this.hudBackground.fillStyle(UI.COLORS.PANEL_BG, UI.COLORS.PANEL_ALPHA);
+            this.hudBackground.fillRect(0, 0, width, UI.HUD_HEIGHT);
+        }
+
+        // Reposition UI Elements
+        if (this.livesText) this.livesText.setX(width - 20);
+        if (this.waveText) this.waveText.setX(width / 2);
+
+        // Recreate Progress Bar (simplest way to recenter)
+        if (this.progressBar) {
+            this.progressBar.destroy();
+            this.createProgressBar(width);
+        }
+
+        // Update Combo Text position if needed
+        if (this.comboText) {
+            this.comboText.setY(UI.HUD_HEIGHT + 10);
+        }
+
         if (this.player) {
             this.player.y = gameSize.height - 50;
             this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height);
@@ -468,9 +561,14 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private checkWaveComplete(): void {
+        // Update progress bar
+        const progress = this.enemiesKilledThisWave / GAME.WAVE.ENEMIES_PER_WAVE;
+        this.updateProgressBarFill(progress);
+
         if (this.enemiesKilledThisWave >= GAME.WAVE.ENEMIES_PER_WAVE) {
             this.wave++;
             this.waveText.setText(`GELOMBANG ${this.wave}`);
+            this.updateProgressBarFill(0); // Reset bar
 
             // Spawn boss every 5 waves
             if (this.wave % GAME.WAVE.BOSS_EVERY_N_WAVES === 0) {
@@ -764,7 +862,8 @@ export default class MainScene extends Phaser.Scene {
 
     private triggerExtraLife(): void {
         this.lives++;
-        this.livesText.setText(`NYAWA: ${this.lives}`);
+        const hearts = UI.ICONS.HEART.repeat(this.lives);
+        this.livesText.setText(hearts);
 
         // Heart animation
         this.cameras.main.flash(200, 255, 100, 100, false);
