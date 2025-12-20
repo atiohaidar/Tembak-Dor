@@ -21,7 +21,7 @@ export default class Player extends Phaser.GameObjects.Text {
 
     // Aiming state
     private aimAngle: number = -Math.PI / 2; // Default: ke atas
-    private useCursorAim: boolean = true; // true = cursor mode, false = classic (always up)
+    private useCursorAim: boolean = false; // true = cursor mode, false = classic (always up)
 
     // Movement speed
     private moveSpeed: number = 300;
@@ -156,6 +156,20 @@ export default class Player extends Phaser.GameObjects.Text {
         const bullet = new Bullet(this.scene, spawnX, spawnY, angle);
         this.bulletsGroup.add(bullet);
         bullet.launch(); // Set velocity setelah ditambahkan ke group
+
+        // Muzzle flash effect (simple circle flash)
+        const flash = this.scene.add.circle(spawnX, spawnY, 12, 0xffff00, 0.9);
+        flash.setBlendMode(Phaser.BlendModes.ADD);
+        this.scene.tweens.add({
+            targets: flash,
+            scale: { from: 1, to: 1.5 },
+            alpha: { from: 0.9, to: 0 },
+            duration: 80,
+            onComplete: () => flash.destroy()
+        });
+
+        // Subtle screen shake when shooting
+        this.scene.cameras.main.shake(40, 0.002);
 
         // Recoil effect
         this.scene.tweens.add({

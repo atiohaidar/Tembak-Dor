@@ -17,8 +17,22 @@ export default class MainScene extends Phaser.Scene {
     // Visual managers
     private explosionEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
 
+    // Sound system (prepared for future audio files)
+    private sounds: {
+        shoot?: Phaser.Sound.BaseSound;
+        explosion?: Phaser.Sound.BaseSound;
+        bgm?: Phaser.Sound.BaseSound;
+    } = {};
+
     constructor() {
         super("MainScene");
+    }
+
+    preload() {
+        // TODO: Uncomment when audio files are added to public/sounds/
+        // this.load.audio('shoot', 'sounds/shoot.mp3');
+        // this.load.audio('explosion', 'sounds/explosion.mp3');
+        // this.load.audio('bgm', 'sounds/bgm.mp3');
     }
 
     create() {
@@ -45,21 +59,43 @@ export default class MainScene extends Phaser.Scene {
         this.bullets = this.physics.add.group({ runChildUpdate: true });
         this.enemies = this.physics.add.group({ runChildUpdate: true });
 
-        // --- PARTICLES ---
+        // --- PARTICLES (ENHANCED) ---
+        // Create multiple colored particles for variety
         const pGraphics = this.make.graphics({ x: 0, y: 0 });
+
+        // Orange particle
         pGraphics.fillStyle(0xffaa00, 1);
+        pGraphics.fillRect(0, 0, 6, 6);
+        pGraphics.generateTexture('particle_orange', 6, 6);
+
+        // Red particle
+        pGraphics.clear();
+        pGraphics.fillStyle(0xff4444, 1);
+        pGraphics.fillRect(0, 0, 6, 6);
+        pGraphics.generateTexture('particle_red', 6, 6);
+
+        // Yellow particle
+        pGraphics.clear();
+        pGraphics.fillStyle(0xffff00, 1);
+        pGraphics.fillRect(0, 0, 6, 6);
+        pGraphics.generateTexture('particle_yellow', 6, 6);
+
+        // Generic particle (used by Player trail)
+        pGraphics.clear();
+        pGraphics.fillStyle(0x00ffff, 1);
         pGraphics.fillRect(0, 0, 4, 4);
         pGraphics.generateTexture('particle', 4, 4);
 
-        // Create emitter but keep it paused/dormant
-        // In Phaser 3.60+, add.particles returns a ParticleEmitter
-        this.explosionEmitter = this.add.particles(0, 0, 'particle', {
-            lifespan: 500,
-            speed: { min: 50, max: 200 },
+        // Enhanced explosion emitter with multiple colors
+        this.explosionEmitter = this.add.particles(0, 0, 'particle_orange', {
+            lifespan: 800,
+            speed: { min: 100, max: 300 },
             angle: { min: 0, max: 360 },
-            scale: { start: 1, end: 0 },
+            scale: { start: 1.5, end: 0 },
+            alpha: { start: 1, end: 0 },
             blendMode: 'ADD',
-            emitting: false
+            emitting: false,
+            gravityY: 100 // Add gravity for more realistic explosion
         });
 
         // --- PLAYER ---
@@ -237,8 +273,16 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private createExplosion(x: number, y: number) {
-        this.explosionEmitter.explode(20, x, y);
-        this.cameras.main.shake(100, 0.005);
+        // Bigger explosion with more particles (20 → 50)
+        this.explosionEmitter.explode(50, x, y);
+
+        // Enhanced screen shake (0.005 → 0.01)
+        this.cameras.main.shake(150, 0.01);
+
+        // Add flash effect for more impact
+        this.cameras.main.flash(100, 255, 100, 50, false, (_camera: any, progress: number) => {
+            // Flash callback (optional)
+        });
     }
 
     private handlePlayerEnemyCollision(_player: any, _enemy: any) {
