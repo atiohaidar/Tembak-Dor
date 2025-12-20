@@ -119,6 +119,18 @@ export default class ShopManager {
                 this.gameData.setStartWithShield(true);
                 this.showPurchaseConfirmation("🛡️ Mulai dengan Shield!");
                 break;
+            case "coin_magnet":
+                this.gameData.upgradeCoinMagnet();
+                this.showPurchaseConfirmation("🧲 +50% Drop Koin!");
+                break;
+            case "rapid_fire":
+                this.gameData.upgradeRapidFire();
+                this.showPurchaseConfirmation("🔥 Tembakan Lebih Cepat!");
+                break;
+            case "big_bullets":
+                this.gameData.upgradeBigBullets();
+                this.showPurchaseConfirmation("🎱 Peluru Lebih Besar!");
+                break;
         }
 
         // Refresh shop to update coin display

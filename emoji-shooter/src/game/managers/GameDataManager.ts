@@ -12,6 +12,10 @@ export interface GameData {
     // Upgrades that apply at game start
     extraStartingLives: number;
     startWithShield: boolean;
+    // New upgrades
+    coinDropMultiplier: number;     // 1.0 = normal, 1.5 = +50%
+    fireRateMultiplier: number;     // 1.0 = normal, 0.7 = 30% faster
+    bulletSizeMultiplier: number;   // 1.0 = normal, 1.5 = 50% bigger
 }
 
 const DEFAULT_DATA: GameData = {
@@ -19,7 +23,10 @@ const DEFAULT_DATA: GameData = {
     highScore: 0,
     purchasedItems: [],
     extraStartingLives: 0,
-    startWithShield: false
+    startWithShield: false,
+    coinDropMultiplier: 1.0,
+    fireRateMultiplier: 1.0,
+    bulletSizeMultiplier: 1.0
 };
 
 export default class GameDataManager {
@@ -121,9 +128,38 @@ export default class GameDataManager {
         this.save();
     }
 
+    // ==================== NEW UPGRADES ====================
+    getCoinDropMultiplier(): number {
+        return this.data.coinDropMultiplier;
+    }
+
+    upgradeCoinMagnet(): void {
+        this.data.coinDropMultiplier = 1.5;
+        this.save();
+    }
+
+    getFireRateMultiplier(): number {
+        return this.data.fireRateMultiplier;
+    }
+
+    upgradeRapidFire(): void {
+        this.data.fireRateMultiplier = 0.7; // 30% faster (lower = faster)
+        this.save();
+    }
+
+    getBulletSizeMultiplier(): number {
+        return this.data.bulletSizeMultiplier;
+    }
+
+    upgradeBigBullets(): void {
+        this.data.bulletSizeMultiplier = 1.5;
+        this.save();
+    }
+
     // ==================== DEBUG ====================
     resetAllData(): void {
         this.data = { ...DEFAULT_DATA };
         this.save();
     }
 }
+

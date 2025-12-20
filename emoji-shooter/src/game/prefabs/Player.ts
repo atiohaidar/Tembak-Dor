@@ -223,6 +223,10 @@ export default class Player extends Phaser.GameObjects.Text {
             EFFECTS.SHAKE.LIGHT.intensity
         );
 
+        // Play shoot sound
+        const mainScene = this.scene as any;
+        mainScene.audioManager?.playShoot();
+
         // Recoil effect
         this.scene.tweens.add({
             targets: this,

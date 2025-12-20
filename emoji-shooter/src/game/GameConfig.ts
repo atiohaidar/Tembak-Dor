@@ -295,6 +295,27 @@ export const SHOP = {
             emoji: "🛡️",
             price: 30,
             description: "Start with shield"
+        },
+        COIN_MAGNET: {
+            id: "coin_magnet",
+            name: "Coin Magnet",
+            emoji: "🧲",
+            price: 40,
+            description: "+50% coin drops"
+        },
+        RAPID_FIRE: {
+            id: "rapid_fire",
+            name: "Rapid Fire",
+            emoji: "🔥",
+            price: 60,
+            description: "Faster shooting"
+        },
+        BIG_BULLETS: {
+            id: "big_bullets",
+            name: "Big Bullets",
+            emoji: "🎱",
+            price: 45,
+            description: "Larger bullets"
         }
     }
 } as const;
