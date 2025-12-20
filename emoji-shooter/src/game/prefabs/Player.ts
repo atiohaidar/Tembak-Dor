@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import Bullet from "./Bullet";
 import { inputEventBus, INPUT_EVENTS } from "../inputEventBus";
+import { PLAYER, EFFECTS } from "../GameConfig";
 
 export default class Player extends Phaser.GameObjects.Text {
     private bulletsGroup: Phaser.Physics.Arcade.Group;
-    private trailEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
+    private trailEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // Keyboard keys
     private keyW!: Phaser.Input.Keyboard.Key;
@@ -12,22 +13,26 @@ export default class Player extends Phaser.GameObjects.Text {
     private keyS!: Phaser.Input.Keyboard.Key;
     private keyD!: Phaser.Input.Keyboard.Key;
     private spaceKey!: Phaser.Input.Keyboard.Key;
+    private shiftKey!: Phaser.Input.Keyboard.Key;
 
     // Input state dari virtual analog (mobile)
     private virtualMoveX: number = 0;
     private virtualMoveY: number = 0;
-    private virtualAimAngle: number = -Math.PI / 2; // Default: ke atas
+    private virtualAimAngle: number = -Math.PI / 2;
     private useVirtualAim: boolean = false;
 
     // Aiming state
-    private aimAngle: number = -Math.PI / 2; // Default: ke atas
-    private useCursorAim: boolean = false; // true = cursor mode, false = classic (always up)
+    private aimAngle: number = -Math.PI / 2;
+    private useCursorAim: boolean = false;
 
-    // Movement speed
-    private moveSpeed: number = 300;
+    // Bound handlers for proper cleanup
+    private boundHandleVirtualMove: (dx: number, dy: number) => void;
+    private boundHandleVirtualAim: (angle: number) => void;
+    private boundHandleVirtualShoot: () => void;
+    private boundHandleToggleAimMode: (useCursor: boolean) => void;
 
     constructor(scene: Phaser.Scene, x: number, y: number, bulletsGroup: Phaser.Physics.Arcade.Group) {
-        super(scene, x, y, "👆", { fontSize: "40px" });
+        super(scene, x, y, PLAYER.EMOJI, { fontSize: PLAYER.FONT_SIZE });
 
         this.setOrigin(0.5);
         this.bulletsGroup = bulletsGroup;
@@ -39,6 +44,7 @@ export default class Player extends Phaser.GameObjects.Text {
             this.keyS = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
             this.keyD = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
             this.spaceKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+            this.shiftKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
         }
 
         scene.add.existing(this);
@@ -46,56 +52,61 @@ export default class Player extends Phaser.GameObjects.Text {
 
         const body = this.body as Phaser.Physics.Arcade.Body;
         body.setCollideWorldBounds(true);
-        body.setSize(30, 30);
-        body.setOffset(5, 5);
+        body.setSize(PLAYER.HITBOX_SIZE, PLAYER.HITBOX_SIZE);
+        body.setOffset(PLAYER.HITBOX_OFFSET, PLAYER.HITBOX_OFFSET);
 
         // Trail effect
         this.trailEmitter = scene.add.particles(0, 0, 'particle', {
-            speed: 100,
+            speed: PLAYER.TRAIL.SPEED,
             scale: { start: 1, end: 0 },
             alpha: { start: 0.5, end: 0 },
-            lifespan: 300,
+            lifespan: PLAYER.TRAIL.LIFESPAN,
             blendMode: 'ADD',
-            frequency: 50,
+            frequency: PLAYER.TRAIL.FREQUENCY,
             follow: this,
             followOffset: { x: 0, y: 20 }
         });
 
-        // Subscribe ke virtual analog events dari mobile controls
-        inputEventBus.on(INPUT_EVENTS.MOVE, this.handleVirtualMove.bind(this));
-        inputEventBus.on(INPUT_EVENTS.AIM, this.handleVirtualAim.bind(this));
-        inputEventBus.on(INPUT_EVENTS.SHOOT, this.handleVirtualShoot.bind(this));
-        inputEventBus.on(INPUT_EVENTS.TOGGLE_AIM_MODE, this.handleToggleAimMode.bind(this));
+        // Bind handlers for proper cleanup
+        this.boundHandleVirtualMove = this.handleVirtualMove.bind(this);
+        this.boundHandleVirtualAim = this.handleVirtualAim.bind(this);
+        this.boundHandleVirtualShoot = this.handleVirtualShoot.bind(this);
+        this.boundHandleToggleAimMode = this.handleToggleAimMode.bind(this);
+
+        // Subscribe ke virtual analog events
+        inputEventBus.on(INPUT_EVENTS.MOVE, this.boundHandleVirtualMove);
+        inputEventBus.on(INPUT_EVENTS.AIM, this.boundHandleVirtualAim);
+        inputEventBus.on(INPUT_EVENTS.SHOOT, this.boundHandleVirtualShoot);
+        inputEventBus.on(INPUT_EVENTS.TOGGLE_AIM_MODE, this.boundHandleToggleAimMode);
 
         // Mouse click to shoot
         scene.input.on('pointerdown', this.handleMouseClick, this);
     }
 
-    private handleToggleAimMode(useCursor: boolean) {
+    private handleToggleAimMode(useCursor: boolean): void {
         this.useCursorAim = useCursor;
     }
 
-    private handleVirtualMove(dx: number, dy: number) {
+    private handleVirtualMove(dx: number, dy: number): void {
         this.virtualMoveX = dx;
         this.virtualMoveY = dy;
     }
 
-    private handleVirtualAim(angle: number) {
+    private handleVirtualAim(angle: number): void {
         this.virtualAimAngle = angle;
         this.useVirtualAim = true;
     }
 
-    private handleVirtualShoot() {
+    private handleVirtualShoot(): void {
         this.shoot(this.useVirtualAim ? this.virtualAimAngle : this.aimAngle);
     }
 
-    private handleMouseClick(pointer: Phaser.Input.Pointer) {
-        // Hitung angle dari player ke posisi klik
+    private handleMouseClick(pointer: Phaser.Input.Pointer): void {
         const angle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY);
         this.shoot(angle);
     }
 
-    update() {
+    update(): void {
         const body = this.body as Phaser.Physics.Arcade.Body;
         if (!body) return;
 
@@ -109,67 +120,73 @@ export default class Player extends Phaser.GameObjects.Text {
         if (this.keyA?.isDown) vx = -1;
         if (this.keyD?.isDown) vx = 1;
 
-        // Tambahkan input dari virtual analog (mobile)
+        // Add virtual analog input
         vx += this.virtualMoveX;
         vy += this.virtualMoveY;
 
         // Normalize diagonal movement
         const len = Math.sqrt(vx * vx + vy * vy);
         if (len > 0) {
-            vx = (vx / len) * this.moveSpeed;
-            vy = (vy / len) * this.moveSpeed;
+            // Sprint: hold Shift for 1.5x speed
+            const sprintMultiplier = this.shiftKey?.isDown ? 1.5 : 1;
+            const speed = PLAYER.MOVE_SPEED * sprintMultiplier;
+            vx = (vx / len) * speed;
+            vy = (vy / len) * speed;
         }
 
         body.setVelocity(vx, vy);
 
-        // --- AIMING (Mouse) ---
+        // --- AIMING ---
         const pointer = this.scene.input.activePointer;
         if (this.useCursorAim && !this.useVirtualAim && pointer) {
             this.aimAngle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY);
         } else if (!this.useCursorAim) {
-            // Classic mode: selalu ke atas
-            this.aimAngle = -Math.PI / 2;
+            this.aimAngle = -Math.PI / 2; // Classic: always up
         }
 
-        // Rotasi player mengikuti arah aim (hanya jika cursor mode)
+        // Rotation
         const targetAngle = this.useVirtualAim ? this.virtualAimAngle : this.aimAngle;
         const targetDegrees = this.useCursorAim
             ? Phaser.Math.RadToDeg(targetAngle) + 90
-            : 0; // Classic mode: player selalu menghadap ke atas
+            : 0;
         this.angle = Phaser.Math.Linear(this.angle, targetDegrees, 0.2);
 
-        // --- SHOOTING (Space) ---
+        // --- SHOOTING ---
         if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
             this.shoot(this.useVirtualAim ? this.virtualAimAngle : this.aimAngle);
         }
-
-        // Reset virtual aim flag setiap frame (akan di-set lagi jika analog dipakai)
-        // this.useVirtualAim = false; // Commented: keep last aim direction
     }
 
-    private shoot(angle: number) {
-        // Hitung offset spawn peluru (sedikit di depan player)
+    private shoot(angle: number): void {
         const offsetDistance = 30;
         const spawnX = this.x + Math.cos(angle) * offsetDistance;
         const spawnY = this.y + Math.sin(angle) * offsetDistance;
 
         const bullet = new Bullet(this.scene, spawnX, spawnY, angle);
         this.bulletsGroup.add(bullet);
-        bullet.launch(); // Set velocity setelah ditambahkan ke group
+        bullet.launch();
 
-        // Muzzle flash effect (simple circle flash)
-        const flash = this.scene.add.circle(spawnX, spawnY, 12, 0xffff00, 0.9);
+        // Muzzle flash
+        const flash = this.scene.add.circle(
+            spawnX, spawnY,
+            EFFECTS.MUZZLE_FLASH.RADIUS,
+            EFFECTS.MUZZLE_FLASH.COLOR,
+            EFFECTS.MUZZLE_FLASH.ALPHA
+        );
         flash.setBlendMode(Phaser.BlendModes.ADD);
         this.scene.tweens.add({
             targets: flash,
             scale: { from: 1, to: 1.5 },
-            alpha: { from: 0.9, to: 0 },
-            duration: 80,
+            alpha: { from: EFFECTS.MUZZLE_FLASH.ALPHA, to: 0 },
+            duration: EFFECTS.MUZZLE_FLASH.DURATION,
             onComplete: () => flash.destroy()
         });
 
-        // Subtle screen shake when shooting
-        this.scene.cameras.main.shake(40, 0.002);
+        // Screen shake
+        this.scene.cameras.main.shake(
+            EFFECTS.SHAKE.LIGHT.duration,
+            EFFECTS.SHAKE.LIGHT.intensity
+        );
 
         // Recoil effect
         this.scene.tweens.add({
@@ -182,13 +199,19 @@ export default class Player extends Phaser.GameObjects.Text {
         });
     }
 
-    destroy(fromScene?: boolean) {
-        // Cleanup event listeners
-        inputEventBus.off(INPUT_EVENTS.MOVE, this.handleVirtualMove.bind(this));
-        inputEventBus.off(INPUT_EVENTS.AIM, this.handleVirtualAim.bind(this));
-        inputEventBus.off(INPUT_EVENTS.SHOOT, this.handleVirtualShoot.bind(this));
+    destroy(fromScene?: boolean): void {
+        // Cleanup event listeners (using bound references)
+        inputEventBus.off(INPUT_EVENTS.MOVE, this.boundHandleVirtualMove);
+        inputEventBus.off(INPUT_EVENTS.AIM, this.boundHandleVirtualAim);
+        inputEventBus.off(INPUT_EVENTS.SHOOT, this.boundHandleVirtualShoot);
+        inputEventBus.off(INPUT_EVENTS.TOGGLE_AIM_MODE, this.boundHandleToggleAimMode);
         this.scene.input.off('pointerdown', this.handleMouseClick, this);
+
+        // Cleanup trail emitter
+        if (this.trailEmitter) {
+            this.trailEmitter.destroy();
+        }
+
         super.destroy(fromScene);
     }
 }
-

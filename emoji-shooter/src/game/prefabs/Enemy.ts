@@ -1,9 +1,13 @@
 import Phaser from "phaser";
+import { ENEMY } from "../GameConfig";
 
 export default class Enemy extends Phaser.GameObjects.Text {
+    private wobbleTween: Phaser.Tweens.Tween;
+    public hp: number = 1;
+    public scoreValue: number = 10;
+
     constructor(scene: Phaser.Scene, x: number, y: number) {
-        // Buat musuh berupa emoji 👾
-        super(scene, x, y, "👾", { fontSize: "36px" });
+        super(scene, x, y, ENEMY.EMOJI, { fontSize: ENEMY.FONT_SIZE });
 
         this.setOrigin(0.5);
 
@@ -11,29 +15,41 @@ export default class Enemy extends Phaser.GameObjects.Text {
         scene.physics.add.existing(this);
 
         const body = this.body as Phaser.Physics.Arcade.Body;
-        // Atur hitbox musuh
-        body.setSize(30, 30);
-        body.setOffset(2, 2);
-        // Musuh bergerak turun ke bawah (kecepatan 150)
-        body.setVelocityY(150);
+        body.setSize(ENEMY.HITBOX_SIZE, ENEMY.HITBOX_SIZE);
+        body.setOffset(ENEMY.HITBOX_OFFSET, ENEMY.HITBOX_OFFSET);
+        body.setVelocityY(ENEMY.SPAWN_SPEED_Y);
 
-        // --- IDLE ANIMATION ---
-        // Wobble effect
-        scene.tweens.add({
+        // Wobble animation
+        this.wobbleTween = scene.tweens.add({
             targets: this,
-            angle: { from: -5, to: 5 },
-            scaleX: { from: 0.9, to: 1.1 },
-            scaleY: { from: 1.1, to: 0.9 },
-            duration: 500,
+            angle: { from: -ENEMY.WOBBLE.ANGLE, to: ENEMY.WOBBLE.ANGLE },
+            scaleX: { from: ENEMY.WOBBLE.SCALE_MIN, to: ENEMY.WOBBLE.SCALE_MAX },
+            scaleY: { from: ENEMY.WOBBLE.SCALE_MAX, to: ENEMY.WOBBLE.SCALE_MIN },
+            duration: ENEMY.WOBBLE.DURATION,
             yoyo: true,
             repeat: -1,
             ease: 'Sine.easeInOut'
         });
     }
 
-    // update() kita kosongkan karena pengecekan posisi akan dilakukan oleh MainScene
-    // agar kita bisa mengurangi nyawa pemain jika musuh lolos.
-    update() {
+    takeDamage(amount: number = 1): boolean {
+        this.hp -= amount;
+        if (this.hp <= 0) {
+            return true; // dead
+        }
+        this.setTint(0xff0000);
+        this.scene.time.delayedCall(100, () => this.clearTint());
+        return false;
+    }
 
+    update(): void {
+        // Position check done by MainScene
+    }
+
+    destroy(fromScene?: boolean): void {
+        if (this.wobbleTween) {
+            this.wobbleTween.destroy();
+        }
+        super.destroy(fromScene);
     }
 }

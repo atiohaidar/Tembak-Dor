@@ -1,92 +1,105 @@
 import Phaser from "phaser";
 import Player from "../prefabs/Player";
 import Enemy from "../prefabs/Enemy";
+import ZigzagEnemy from "../prefabs/ZigzagEnemy";
+import TankEnemy from "../prefabs/TankEnemy";
+import ShooterEnemy from "../prefabs/ShooterEnemy";
+import PowerUp from "../prefabs/PowerUp";
+import type { PowerUpType } from "../prefabs/PowerUp";
+import { GAME, EFFECTS, UI, POWERUPS } from "../GameConfig";
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
     private bullets!: Phaser.Physics.Arcade.Group;
     private enemies!: Phaser.Physics.Arcade.Group;
+    private enemyBullets!: Phaser.Physics.Arcade.Group;
+    private powerUps!: Phaser.Physics.Arcade.Group;
 
     private score: number = 0;
-    private lives: number = 3;
+    private lives: number = GAME.STARTING_LIVES;
 
+    // Wave System
+    private wave: number = 1;
+    private enemiesKilledThisWave: number = 0;
+    private currentSpawnInterval: number = GAME.SPAWN_INTERVAL;
+    private spawnTimer!: Phaser.Time.TimerEvent;
+
+    // Combo System
+    private combo: number = 0;
+    private comboDecayTimer: number = 0;
+    private maxCombo: number = 0;
+
+    // Power-up states
+    private activePowerUps: Map<PowerUpType, Phaser.Time.TimerEvent> = new Map();
+    private hasShield: boolean = false;
+    private hasDoubleShot: boolean = false;
+    private hasMultiShot: boolean = false;
+    private isTimeFreeze: boolean = false;
+    private speedMultiplier: number = 1;
+
+    // UI
     private scoreText!: Phaser.GameObjects.Text;
     private livesText!: Phaser.GameObjects.Text;
+    private waveText!: Phaser.GameObjects.Text;
+    private comboText!: Phaser.GameObjects.Text;
     private isGameOver: boolean = false;
+    private isPaused: boolean = false;
+    private pauseOverlay: Phaser.GameObjects.Container | null = null;
+    private escKey!: Phaser.Input.Keyboard.Key;
 
-    // Visual managers
+    // Visual
     private explosionEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-
-    // Sound system (prepared for future audio files)
-    private sounds: {
-        shoot?: Phaser.Sound.BaseSound;
-        explosion?: Phaser.Sound.BaseSound;
-        bgm?: Phaser.Sound.BaseSound;
-    } = {};
+    private shieldGraphic: Phaser.GameObjects.Arc | null = null;
 
     constructor() {
         super("MainScene");
     }
 
-    preload() {
-        // TODO: Uncomment when audio files are added to public/sounds/
-        // this.load.audio('shoot', 'sounds/shoot.mp3');
-        // this.load.audio('explosion', 'sounds/explosion.mp3');
-        // this.load.audio('bgm', 'sounds/bgm.mp3');
+    create() {
+        this.resetGameState();
+        this.createTextures();
+        this.createGroups();
+        this.createPlayer();
+        this.createUI();
+        this.createStarfield();
+        this.setupCollisions();
+        this.setupPauseMenu();
+        this.startWave();
+        this.scale.on('resize', this.handleResize, this);
     }
 
-    create() {
+    private resetGameState(): void {
         this.isGameOver = false;
         this.score = 0;
-        this.lives = 3;
+        this.lives = GAME.STARTING_LIVES;
+        this.wave = 1;
+        this.enemiesKilledThisWave = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.hasShield = false;
+        this.hasDoubleShot = false;
+        this.speedMultiplier = 1;
+        this.currentSpawnInterval = GAME.SPAWN_INTERVAL;
+        this.activePowerUps.clear();
+        this.isPaused = false;
+    }
 
-        // --- POST PROCESSING (THE JUICE) ---
-        // --- POST PROCESSING (THE JUICE) ---
-        // Glow effect (Bloom) - makes bright things glow
-        // REMOVED TEMPORARILY due to visual issues
-        // if (this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
-        //     this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 0.5, 0.8);
-        // }
-
-        // --- BACKGROUND ---
-        // Create textures programmatically
+    private createTextures(): void {
         const graphics = this.make.graphics({ x: 0, y: 0 });
         graphics.fillStyle(0xffffff, 1);
         graphics.fillCircle(1, 1, 1);
         graphics.generateTexture('star', 2, 2);
 
-        // --- GROUPS ---
-        this.bullets = this.physics.add.group({ runChildUpdate: true });
-        this.enemies = this.physics.add.group({ runChildUpdate: true });
-
-        // --- PARTICLES (ENHANCED) ---
-        // Create multiple colored particles for variety
         const pGraphics = this.make.graphics({ x: 0, y: 0 });
-
-        // Orange particle
         pGraphics.fillStyle(0xffaa00, 1);
         pGraphics.fillRect(0, 0, 6, 6);
         pGraphics.generateTexture('particle_orange', 6, 6);
 
-        // Red particle
-        pGraphics.clear();
-        pGraphics.fillStyle(0xff4444, 1);
-        pGraphics.fillRect(0, 0, 6, 6);
-        pGraphics.generateTexture('particle_red', 6, 6);
-
-        // Yellow particle
-        pGraphics.clear();
-        pGraphics.fillStyle(0xffff00, 1);
-        pGraphics.fillRect(0, 0, 6, 6);
-        pGraphics.generateTexture('particle_yellow', 6, 6);
-
-        // Generic particle (used by Player trail)
         pGraphics.clear();
         pGraphics.fillStyle(0x00ffff, 1);
         pGraphics.fillRect(0, 0, 4, 4);
         pGraphics.generateTexture('particle', 4, 4);
 
-        // Enhanced explosion emitter with multiple colors
         this.explosionEmitter = this.add.particles(0, 0, 'particle_orange', {
             lifespan: 800,
             speed: { min: 100, max: 300 },
@@ -95,62 +108,45 @@ export default class MainScene extends Phaser.Scene {
             alpha: { start: 1, end: 0 },
             blendMode: 'ADD',
             emitting: false,
-            gravityY: 100 // Add gravity for more realistic explosion
+            gravityY: 100
         });
+    }
 
-        // --- PLAYER ---
-        // Position at bottom center dynamically
+    private createGroups(): void {
+        this.bullets = this.physics.add.group({ runChildUpdate: true });
+        this.enemies = this.physics.add.group({ runChildUpdate: true });
+        this.enemyBullets = this.physics.add.group({ runChildUpdate: true });
+        this.powerUps = this.physics.add.group({ runChildUpdate: true });
+    }
+
+    private createPlayer(): void {
         const startX = this.scale.width / 2;
         const startY = this.scale.height - 50;
         this.player = new Player(this, startX, startY, this.bullets);
+    }
 
-        // --- UI ---
+    private createUI(): void {
         const fontStyle = {
-            fontFamily: '"Press Start 2P"',
-            fontSize: "20px",
-            color: "#fff",
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: UI.SCORE.FONT_SIZE,
+            color: UI.SCORE.COLOR,
         };
 
         this.scoreText = this.add.text(20, 20, "SCORE: 0", fontStyle);
-        // Anchor lives text to the right
-        this.livesText = this.add.text(this.scale.width - 200, 20, `LIVES: ${this.lives}`, { ...fontStyle, color: "#ff4444" });
+        this.livesText = this.add.text(this.scale.width - 200, 20, `LIVES: ${this.lives}`,
+            { ...fontStyle, color: "#ff4444" });
 
-        // --- STARFIELD (Call AFTER size is known) ---
-        this.createStarfield();
+        // Wave display
+        this.waveText = this.add.text(this.scale.width / 2, 20, `WAVE ${this.wave}`,
+            { ...fontStyle, color: "#00ffff" }).setOrigin(0.5, 0);
 
-        // --- TIMERS ---
-        this.time.addEvent({
-            delay: 1000,
-            loop: true,
-            callback: this.spawnEnemy,
-            callbackScope: this,
-        });
-
-        // --- COLLISIONS ---
-        this.physics.add.overlap(this.bullets, this.enemies, this.handleBulletEnemyCollision, undefined, this);
-        this.physics.add.overlap(this.player, this.enemies, this.handlePlayerEnemyCollision, undefined, this);
-
-        // --- RESIZE HANDLER ---
-        this.scale.on('resize', this.handleResize, this);
+        // Combo display
+        this.comboText = this.add.text(20, 50, "",
+            { ...fontStyle, fontSize: "16px", color: "#ffff00" });
     }
 
-    private handleResize(gameSize: Phaser.Structs.Size) {
-        // Update UI positions
-        if (this.livesText) {
-            this.livesText.setX(gameSize.width - 200);
-        }
-
-        // Update Player bounds and position if needed
-        if (this.player) {
-            this.player.y = gameSize.height - 50;
-            // Update physics world bounds
-            this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height);
-        }
-    }
-
-    private createStarfield() {
+    private createStarfield(): void {
         const width = this.scale.width;
-        // Background layer (slow, small)
         this.add.particles(0, 0, 'star', {
             x: { min: 0, max: width },
             y: -50,
@@ -162,7 +158,6 @@ export default class MainScene extends Phaser.Scene {
             blendMode: 'ADD'
         });
 
-        // Foreground layer (faster, brighter)
         this.add.particles(0, 0, 'star', {
             x: { min: 0, max: width },
             y: -50,
@@ -175,31 +170,519 @@ export default class MainScene extends Phaser.Scene {
         });
     }
 
-    update() {
-        if (this.isGameOver) return;
+    private setupCollisions(): void {
+        this.physics.add.overlap(this.bullets, this.enemies,
+            this.handleBulletEnemyCollision as any, undefined, this);
+        this.physics.add.overlap(this.player, this.enemies,
+            this.handlePlayerEnemyCollision as any, undefined, this);
+        this.physics.add.overlap(this.player, this.powerUps,
+            this.handlePowerUpCollision as any, undefined, this);
+        this.physics.add.overlap(this.player, this.enemyBullets,
+            this.handleEnemyBulletCollision as any, undefined, this);
+    }
 
-        this.player.update();
+    // ==================== PAUSE MENU ====================
+    private setupPauseMenu(): void {
+        if (this.input.keyboard) {
+            this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+            this.escKey.on('down', () => {
+                if (!this.isGameOver) {
+                    this.togglePause();
+                }
+            });
+        }
+    }
 
+    private togglePause(): void {
+        if (this.isPaused) {
+            this.resumeGame();
+        } else {
+            this.pauseGame();
+        }
+    }
+
+    private pauseGame(): void {
+        this.isPaused = true;
+        this.physics.pause();
+        if (this.spawnTimer) this.spawnTimer.paused = true;
+        this.showPauseOverlay();
+    }
+
+    private resumeGame(): void {
+        this.isPaused = false;
+        this.physics.resume();
+        if (this.spawnTimer) this.spawnTimer.paused = false;
+        this.hidePauseOverlay();
+    }
+
+    private showPauseOverlay(): void {
+        const width = this.scale.width;
         const height = this.scale.height;
 
-        this.enemies.children.each((child: any) => {
-            const enemy = child as Enemy;
-            // Use dynamic height + 50 buffer
-            if (enemy.y > height + 50) {
-                this.reduceLives();
-                enemy.destroy();
+        // Dark overlay
+        const bg = this.add.graphics();
+        bg.fillStyle(0x000000, 0.7);
+        bg.fillRect(0, 0, width, height);
+
+        // Pause title
+        const title = this.add.text(width / 2, height / 2 - 80, "PAUSED", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "48px",
+            color: "#fff"
+        }).setOrigin(0.5);
+
+        // Resume button
+        const resumeBtn = this.add.text(width / 2, height / 2, "▶ RESUME", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "24px",
+            color: "#00ff00"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+        resumeBtn.on('pointerover', () => resumeBtn.setScale(1.1));
+        resumeBtn.on('pointerout', () => resumeBtn.setScale(1));
+        resumeBtn.on('pointerdown', () => this.resumeGame());
+
+        // Restart button
+        const restartBtn = this.add.text(width / 2, height / 2 + 50, "↻ RESTART", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "24px",
+            color: "#ffff00"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+        restartBtn.on('pointerover', () => restartBtn.setScale(1.1));
+        restartBtn.on('pointerout', () => restartBtn.setScale(1));
+        restartBtn.on('pointerdown', () => {
+            this.hidePauseOverlay();
+            this.scene.restart();
+        });
+
+        // Hint
+        const hint = this.add.text(width / 2, height / 2 + 120, "Press ESC to resume", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "12px",
+            color: "#888"
+        }).setOrigin(0.5);
+
+        // Store in container for cleanup
+        this.pauseOverlay = this.add.container(0, 0, [bg, title, resumeBtn, restartBtn, hint]);
+        this.pauseOverlay.setDepth(1000);
+    }
+
+    private hidePauseOverlay(): void {
+        if (this.pauseOverlay) {
+            this.pauseOverlay.destroy();
+            this.pauseOverlay = null;
+        }
+    }
+
+    private handleResize(gameSize: Phaser.Structs.Size): void {
+        if (this.livesText) this.livesText.setX(gameSize.width - 200);
+        if (this.waveText) this.waveText.setX(gameSize.width / 2);
+        if (this.player) {
+            this.player.y = gameSize.height - 50;
+            this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height);
+        }
+    }
+
+    // ==================== WAVE SYSTEM ====================
+    private startWave(): void {
+        this.enemiesKilledThisWave = 0;
+
+        // Calculate spawn interval based on wave
+        this.currentSpawnInterval = Math.max(
+            GAME.WAVE.MIN_SPAWN_INTERVAL,
+            GAME.SPAWN_INTERVAL - (this.wave - 1) * GAME.WAVE.SPAWN_RATE_DECREASE
+        );
+
+        if (this.spawnTimer) this.spawnTimer.destroy();
+        this.spawnTimer = this.time.addEvent({
+            delay: this.currentSpawnInterval,
+            loop: true,
+            callback: this.spawnEnemy,
+            callbackScope: this
+        });
+
+        // Wave announcement
+        this.showWaveAnnouncement();
+    }
+
+    private showWaveAnnouncement(): void {
+        const text = this.add.text(this.scale.width / 2, this.scale.height / 2,
+            `WAVE ${this.wave}`, {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "48px",
+            color: "#00ffff",
+            stroke: "#000",
+            strokeThickness: 4
+        }).setOrigin(0.5);
+
+        this.tweens.add({
+            targets: text,
+            scale: { from: 0, to: 1.5 },
+            alpha: { from: 1, to: 0 },
+            duration: 1500,
+            ease: "Power2",
+            onComplete: () => text.destroy()
+        });
+    }
+
+    private checkWaveComplete(): void {
+        if (this.enemiesKilledThisWave >= GAME.WAVE.ENEMIES_PER_WAVE) {
+            this.wave++;
+            this.waveText.setText(`WAVE ${this.wave}`);
+            this.startWave();
+        }
+    }
+
+    // ==================== COMBO SYSTEM ====================
+    private addCombo(): void {
+        this.combo++;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        this.comboDecayTimer = GAME.COMBO.DECAY_TIME;
+        this.updateComboDisplay();
+    }
+
+    private resetCombo(): void {
+        this.combo = 0;
+        this.updateComboDisplay();
+    }
+
+    private updateComboDisplay(): void {
+        if (this.combo >= 2) {
+            const multiplier = Math.min(this.combo, GAME.COMBO.MAX_MULTIPLIER);
+            this.comboText.setText(`COMBO x${multiplier}`);
+            this.comboText.setAlpha(1);
+
+            // Pop effect
+            this.tweens.add({
+                targets: this.comboText,
+                scale: { from: 1.3, to: 1 },
+                duration: 100
+            });
+        } else {
+            this.comboText.setText("");
+        }
+    }
+
+    private getComboMultiplier(): number {
+        return Math.min(this.combo, GAME.COMBO.MAX_MULTIPLIER);
+    }
+
+    // ==================== ENEMY SPAWNING ====================
+    private spawnEnemy(): void {
+        if (this.isGameOver || this.isPaused) return;
+
+        const width = this.scale.width;
+        const x = Phaser.Math.Between(50, width - 50);
+
+        // Random enemy type based on wave
+        let enemy: Phaser.GameObjects.Text;
+        const roll = Math.random();
+        const waveMultiplier = this.wave;
+        let velocityY = 150 + waveMultiplier * GAME.WAVE.ENEMY_SPEED_INCREASE;
+
+        if (this.wave >= 3 && roll < 0.15) {
+            // Shooter enemy (15% chance after wave 3)
+            enemy = new ShooterEnemy(this, x, -50, this.enemyBullets, this.player, waveMultiplier);
+        } else if (this.wave >= 2 && roll < 0.30) {
+            // Tank enemy (15% chance after wave 2)
+            enemy = new TankEnemy(this, x, -50, waveMultiplier);
+        } else if (roll < 0.45) {
+            // Zigzag enemy (15% base chance)
+            enemy = new ZigzagEnemy(this, x, -50, waveMultiplier);
+        } else {
+            // Basic enemy
+            enemy = new Enemy(this, x, -50);
+        }
+
+        // Add to group FIRST
+        this.enemies.add(enemy);
+
+        // Then ensure body is enabled and set velocity
+        const body = enemy.body as Phaser.Physics.Arcade.Body;
+        if (body) {
+            body.enable = true;
+            body.setVelocityY(velocityY);
+        }
+
+        // Spawn effect (only affects visual scale, not physics)
+        this.tweens.add({
+            targets: enemy,
+            scale: { from: 0, to: 1 },
+            duration: 400,
+            ease: 'Back.out'
+        });
+    }
+
+    // ==================== POWER-UPS ====================
+    private spawnPowerUp(x: number, y: number): void {
+        if (Math.random() > POWERUPS.DROP_CHANCE) return;
+
+        const type = PowerUp.getRandomType();
+        const powerUp = new PowerUp(this, x, y, type);
+        this.powerUps.add(powerUp);
+    }
+
+    private handlePowerUpCollision(_player: any, powerUp: PowerUp): void {
+        const type = powerUp.powerUpType;
+
+        // Cancel existing timer if any
+        const existingTimer = this.activePowerUps.get(type);
+        if (existingTimer) existingTimer.destroy();
+
+        this.activatePowerUp(type, powerUp.getDuration());
+        this.createFloatingText(powerUp.x, powerUp.y, type.replace("_", " "), "#00ff00");
+        powerUp.destroy();
+    }
+
+    private activatePowerUp(type: PowerUpType, duration: number): void {
+        switch (type) {
+            case "DOUBLE_SHOT":
+                this.hasDoubleShot = true;
+                break;
+            case "SHIELD":
+                this.hasShield = true;
+                this.showShieldEffect();
+                break;
+            case "SPEED_BOOST":
+                this.speedMultiplier = POWERUPS.TYPES.SPEED_BOOST.multiplier;
+                break;
+            case "BOMB":
+                this.triggerBomb();
+                return; // No duration
+            case "TIME_FREEZE":
+                this.triggerTimeFreeze();
+                break;
+            case "MULTI_SHOT":
+                this.hasMultiShot = true;
+                break;
+            case "EXTRA_LIFE":
+                this.triggerExtraLife();
+                return; // No duration
+        }
+
+        if (duration > 0) {
+            const timer = this.time.delayedCall(duration, () => {
+                this.deactivatePowerUp(type);
+            });
+            this.activePowerUps.set(type, timer);
+        }
+    }
+
+    private deactivatePowerUp(type: PowerUpType): void {
+        switch (type) {
+            case "DOUBLE_SHOT":
+                this.hasDoubleShot = false;
+                break;
+            case "SHIELD":
+                this.hasShield = false;
+                if (this.shieldGraphic) {
+                    this.shieldGraphic.destroy();
+                    this.shieldGraphic = null;
+                }
+                break;
+            case "SPEED_BOOST":
+                this.speedMultiplier = 1;
+                break;
+            case "TIME_FREEZE":
+                this.isTimeFreeze = false;
+                // Restore enemy speeds
+                this.enemies.children.each((enemy: any) => {
+                    const body = enemy.body as Phaser.Physics.Arcade.Body;
+                    if (body) {
+                        body.velocity.y /= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
+                    }
+                    return true;
+                });
+                break;
+            case "MULTI_SHOT":
+                this.hasMultiShot = false;
+                break;
+        }
+        this.activePowerUps.delete(type);
+    }
+
+    private showShieldEffect(): void {
+        if (this.shieldGraphic) this.shieldGraphic.destroy();
+        this.shieldGraphic = this.add.circle(this.player.x, this.player.y, 40, 0x00ffff, 0.3);
+        this.shieldGraphic.setStrokeStyle(2, 0x00ffff, 1);
+    }
+
+    private triggerBomb(): void {
+        // Flash screen
+        this.cameras.main.flash(500, 255, 255, 255);
+        this.cameras.main.shake(300, 0.02);
+
+        // Destroy all enemies
+        this.enemies.children.each((enemy: any) => {
+            this.createExplosion(enemy.x, enemy.y);
+            this.score += enemy.scoreValue || GAME.KILL_SCORE;
+            enemy.destroy();
+            return true;
+        });
+
+        this.updateScoreDisplay();
+    }
+
+    private triggerTimeFreeze(): void {
+        this.isTimeFreeze = true;
+
+        // Visual effect - tint screen blue
+        this.cameras.main.flash(200, 100, 100, 255, false);
+
+        // Slow down all enemies
+        this.enemies.children.each((enemy: any) => {
+            const body = enemy.body as Phaser.Physics.Arcade.Body;
+            if (body) {
+                body.velocity.y *= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
+            }
+            return true;
+        });
+
+        // Slow enemy bullets
+        this.enemyBullets.children.each((bullet: any) => {
+            const body = bullet.body as Phaser.Physics.Arcade.Body;
+            if (body) {
+                body.velocity.scale(POWERUPS.TYPES.TIME_FREEZE.slowFactor);
             }
             return true;
         });
     }
 
-    private reduceLives() {
-        this.lives--;
+    private triggerExtraLife(): void {
+        this.lives++;
         this.livesText.setText(`LIVES: ${this.lives}`);
 
-        // Screen shake on damage
+        // Heart animation
+        this.cameras.main.flash(200, 255, 100, 100, false);
+        this.tweens.add({
+            targets: this.livesText,
+            scale: { from: 1.5, to: 1 },
+            duration: 300,
+            ease: 'Back.out'
+        });
+    }
+
+    // ==================== UPDATE ====================
+    update(_time: number, delta: number): void {
+        if (this.isGameOver) return;
+
+        this.player.update();
+
+        // Update shield position
+        if (this.shieldGraphic && this.hasShield) {
+            this.shieldGraphic.setPosition(this.player.x, this.player.y);
+        }
+
+        // Combo decay
+        if (this.combo > 0) {
+            this.comboDecayTimer -= delta;
+            if (this.comboDecayTimer <= 0) {
+                this.resetCombo();
+            }
+        }
+
+        // Check enemies off screen
+        const height = this.scale.height;
+        this.enemies.children.each((child: any) => {
+            if (child.y > height + 50) {
+                this.reduceLives();
+                this.resetCombo();
+                child.destroy();
+            }
+            return true;
+        });
+
+        // Clean up enemy bullets
+        this.enemyBullets.children.each((bullet: any) => {
+            if (bullet.y > height + 50 || bullet.y < -50) {
+                bullet.destroy();
+            }
+            return true;
+        });
+
+        // Clean up power-ups
+        this.powerUps.children.each((powerUp: any) => {
+            if (powerUp.y > height + 50) {
+                powerUp.destroy();
+            }
+            return true;
+        });
+    }
+
+    // ==================== COLLISIONS ====================
+    private handleBulletEnemyCollision(bulletObj: any, enemyObj: any): void {
+        bulletObj.destroy();
+
+        // Check if enemy has HP system
+        if (typeof enemyObj.takeDamage === 'function') {
+            const isDead = enemyObj.takeDamage(1);
+            if (!isDead) {
+                // Enemy survived, just flash
+                return;
+            }
+        }
+
+        // Enemy killed
+        this.createExplosion(enemyObj.x, enemyObj.y);
+
+        const baseScore = enemyObj.scoreValue || GAME.KILL_SCORE;
+        const multiplier = this.getComboMultiplier();
+        const finalScore = baseScore * Math.max(1, multiplier);
+
+        this.createFloatingText(enemyObj.x, enemyObj.y, `+${finalScore}`);
+
+        this.score += finalScore;
+        this.updateScoreDisplay();
+
+        this.addCombo();
+        this.enemiesKilledThisWave++;
+        this.checkWaveComplete();
+
+        // Chance to spawn power-up
+        this.spawnPowerUp(enemyObj.x, enemyObj.y);
+
+        enemyObj.destroy();
+    }
+
+    private handlePlayerEnemyCollision(_player: any, enemy: any): void {
+        if (this.hasShield) {
+            // Shield absorbs hit
+            this.hasShield = false;
+            if (this.shieldGraphic) {
+                this.shieldGraphic.destroy();
+                this.shieldGraphic = null;
+            }
+            this.createExplosion(enemy.x, enemy.y);
+            enemy.destroy();
+            return;
+        }
+
+        this.createExplosion(_player.x, _player.y);
+        this.handleGameOver();
+    }
+
+    private handleEnemyBulletCollision(_player: any, bullet: any): void {
+        bullet.destroy();
+
+        if (this.hasShield) {
+            this.hasShield = false;
+            if (this.shieldGraphic) {
+                this.shieldGraphic.destroy();
+                this.shieldGraphic = null;
+            }
+            return;
+        }
+
+        this.reduceLives();
+        this.resetCombo();
+    }
+
+    // ==================== UTILITIES ====================
+    private reduceLives(): void {
+        this.lives--;
+        this.livesText.setText(`LIVES: ${this.lives}`);
         this.cameras.main.shake(300, 0.01);
-        // Flash red
         this.cameras.main.flash(200, 255, 0, 0);
 
         if (this.lives <= 0) {
@@ -207,104 +690,62 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
-    private spawnEnemy() {
-        if (this.isGameOver) return;
-
-        const width = this.scale.width;
-        const x = Phaser.Math.Between(50, width - 50);
-        const enemy = new Enemy(this, x, -50);
-        this.enemies.add(enemy);
-
-        // Enemy spawn effect (pop in)
-        this.tweens.add({
-            targets: enemy,
-            scale: { from: 0, to: 1 },
-            duration: 400,
-            ease: 'Back.out'
-        });
-
-        const enemyBody = enemy.body as Phaser.Physics.Arcade.Body;
-        if (enemyBody) {
-            enemyBody.setVelocityY(150);
-        }
-    }
-
-    private handleBulletEnemyCollision(bulletObj: any, enemyObj: any) {
-        // Explosion Effect
-        this.createExplosion(enemyObj.x, enemyObj.y);
-
-        // Float Score
-        this.createFloatingText(enemyObj.x, enemyObj.y, "+10");
-
-        bulletObj.destroy();
-        enemyObj.destroy();
-
-        this.score += 10;
+    private updateScoreDisplay(): void {
         this.scoreText.setText(`SCORE: ${this.score}`);
-
-        // Score pop effect
         this.tweens.add({
             targets: this.scoreText,
-            scale: { from: 1.5, to: 1 },
-            duration: 200,
+            scale: { from: UI.SCORE.POP_SCALE, to: 1 },
+            duration: UI.SCORE.POP_DURATION,
             ease: 'Back.out'
         });
     }
 
-    private createFloatingText(x: number, y: number, message: string) {
+    private createFloatingText(x: number, y: number, message: string, color: string = "#ffff00"): void {
         const text = this.add.text(x, y, message, {
-            fontFamily: '"Press Start 2P"',
-            fontSize: "20px",
-            color: "#ffff00",
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: UI.FLOATING_TEXT.FONT_SIZE,
+            color: color,
             stroke: "#000",
             strokeThickness: 2
         }).setOrigin(0.5);
 
         this.tweens.add({
             targets: text,
-            y: y - 50,
+            y: y - UI.FLOATING_TEXT.RISE_DISTANCE,
             alpha: { from: 1, to: 0 },
-            duration: 800,
+            duration: UI.FLOATING_TEXT.DURATION,
             ease: 'Quad.out',
-            onComplete: () => {
-                text.destroy();
-            }
+            onComplete: () => text.destroy()
         });
     }
 
-    private createExplosion(x: number, y: number) {
-        // Bigger explosion with more particles (20 → 50)
-        this.explosionEmitter.explode(50, x, y);
-
-        // Enhanced screen shake (0.005 → 0.01)
-        this.cameras.main.shake(150, 0.01);
-
-        // Add flash effect for more impact
-        this.cameras.main.flash(100, 255, 100, 50, false, (_camera: any, progress: number) => {
-            // Flash callback (optional)
-        });
+    private createExplosion(x: number, y: number): void {
+        this.explosionEmitter.explode(EFFECTS.EXPLOSION.PARTICLE_COUNT, x, y);
+        this.cameras.main.shake(
+            EFFECTS.SHAKE.MEDIUM.duration,
+            EFFECTS.SHAKE.MEDIUM.intensity
+        );
     }
 
-    private handlePlayerEnemyCollision(_player: any, _enemy: any) {
-        this.createExplosion(_player.x, _player.y);
-        this.handleGameOver();
-    }
-
-    private handleGameOver() {
+    private handleGameOver(): void {
         if (this.isGameOver) return;
 
         this.isGameOver = true;
         this.physics.pause();
+        if (this.spawnTimer) this.spawnTimer.destroy();
         this.player.setTint(0xff0000);
 
-        this.add.text(this.scale.width / 2, this.scale.height / 2, "GAME OVER\nClick to Restart", {
-            fontFamily: '"Press Start 2P"',
-            fontSize: "40px",
+        // Game over text with stats
+        const gameOverText = `GAME OVER\n\nFinal Score: ${this.score}\nWave: ${this.wave}\nMax Combo: ${this.maxCombo}x\n\nClick to Restart`;
+
+        this.add.text(this.scale.width / 2, this.scale.height / 2, gameOverText, {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "32px",
             color: "#ff0000",
             align: "center"
         }).setOrigin(0.5);
 
-        this.input.on("pointerdown", () => {
+        this.input.once("pointerdown", () => {
             this.scene.restart();
         });
     }
