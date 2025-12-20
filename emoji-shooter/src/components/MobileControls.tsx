@@ -186,48 +186,50 @@ export default function MobileControls() {
                         }}>MOVE</span>
                     </div>
 
-                    {/* Aim Joystick (Right) */}
-                    <div
-                        ref={aimRef}
-                        onTouchStart={(e) => handleJoystickMove(e, aimRef, setAimStick)}
-                        onTouchMove={(e) => handleJoystickMove(e, aimRef, setAimStick)}
-                        onTouchEnd={() => handleJoystickEnd(setAimStick)}
-                        style={{
-                            position: 'fixed',
-                            right: '30px',
-                            bottom: '30px',
-                            width: '120px',
-                            height: '120px',
-                            borderRadius: '50%',
-                            background: 'rgba(255, 100, 100, 0.15)',
-                            border: '3px solid rgba(255, 100, 100, 0.3)',
-                            zIndex: 1000,
-                            touchAction: 'none',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                        }}
-                    >
-                        {/* Joystick Knob */}
+                    {/* Aim Joystick (Right) - Only visible in cursor mode */}
+                    {cursorAim && (
                         <div
+                            ref={aimRef}
+                            onTouchStart={(e) => handleJoystickMove(e, aimRef, setAimStick)}
+                            onTouchMove={(e) => handleJoystickMove(e, aimRef, setAimStick)}
+                            onTouchEnd={() => handleJoystickEnd(setAimStick)}
                             style={{
-                                width: '50px',
-                                height: '50px',
+                                position: 'fixed',
+                                right: '30px',
+                                bottom: '30px',
+                                width: '120px',
+                                height: '120px',
                                 borderRadius: '50%',
-                                background: 'rgba(255, 100, 100, 0.5)',
-                                boxShadow: '0 0 10px rgba(255, 100, 100, 0.5)',
-                                transform: `translate(${aimStick.x * 35}px, ${aimStick.y * 35}px)`,
-                                transition: aimStick.active ? 'none' : 'transform 0.1s ease-out'
+                                background: 'rgba(255, 100, 100, 0.15)',
+                                border: '3px solid rgba(255, 100, 100, 0.3)',
+                                zIndex: 1000,
+                                touchAction: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
                             }}
-                        />
-                        <span style={{
-                            position: 'absolute',
-                            bottom: '-25px',
-                            fontSize: '10px',
-                            color: 'rgba(255,100,100,0.5)',
-                            fontFamily: '"Press Start 2P", cursive'
-                        }}>AIM</span>
-                    </div>
+                        >
+                            {/* Joystick Knob */}
+                            <div
+                                style={{
+                                    width: '50px',
+                                    height: '50px',
+                                    borderRadius: '50%',
+                                    background: 'rgba(255, 100, 100, 0.5)',
+                                    boxShadow: '0 0 10px rgba(255, 100, 100, 0.5)',
+                                    transform: `translate(${aimStick.x * 35}px, ${aimStick.y * 35}px)`,
+                                    transition: aimStick.active ? 'none' : 'transform 0.1s ease-out'
+                                }}
+                            />
+                            <span style={{
+                                position: 'absolute',
+                                bottom: '-25px',
+                                fontSize: '10px',
+                                color: 'rgba(255,100,100,0.5)',
+                                fontFamily: '"Press Start 2P", cursive'
+                            }}>AIM</span>
+                        </div>
+                    )}
 
                     {/* Fire Button (Right Top) */}
                     <button

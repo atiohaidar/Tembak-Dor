@@ -50,7 +50,7 @@ export default class Boss extends Phaser.GameObjects.Container {
         this.updateHealthBar();
         this.add(this.healthBar);
 
-        scene.add.existing(this);
+        scene.add.existing(this as any);
         scene.physics.add.existing(this as any);
 
         const body = this.body as Phaser.Physics.Arcade.Body;

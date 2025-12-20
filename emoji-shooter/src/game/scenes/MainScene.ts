@@ -51,6 +51,12 @@ export default class MainScene extends Phaser.Scene {
     // Visual
     private explosionEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
     private shieldGraphic: Phaser.GameObjects.Arc | null = null;
+    private boss: Boss | null = null;
+
+    // Tutorial
+    private tutorialOverlay: Phaser.GameObjects.Container | null = null;
+    private helpButton!: Phaser.GameObjects.Text;
+    private static readonly TUTORIAL_SHOWN_KEY = "emoji-shooter-tutorial-shown";
 
     constructor() {
         super("MainScene");
@@ -65,7 +71,16 @@ export default class MainScene extends Phaser.Scene {
         this.createStarfield();
         this.setupCollisions();
         this.setupPauseMenu();
-        this.startWave();
+        this.createHelpButton();
+
+        // Show tutorial only on first visit
+        if (!this.hasSeenTutorial()) {
+            this.showTutorial();
+            this.markTutorialAsSeen();
+        } else {
+            this.startWave();
+        }
+
         this.scale.on('resize', this.handleResize, this);
     }
 
@@ -146,6 +161,118 @@ export default class MainScene extends Phaser.Scene {
             { ...fontStyle, fontSize: "16px", color: "#ffff00" });
     }
 
+    // ==================== TUTORIAL SYSTEM ====================
+    private hasSeenTutorial(): boolean {
+        try {
+            return localStorage.getItem(MainScene.TUTORIAL_SHOWN_KEY) === "true";
+        } catch {
+            return false;
+        }
+    }
+
+    private markTutorialAsSeen(): void {
+        try {
+            localStorage.setItem(MainScene.TUTORIAL_SHOWN_KEY, "true");
+        } catch {
+            // localStorage not available
+        }
+    }
+
+    private createHelpButton(): void {
+        this.helpButton = this.add.text(this.scale.width - 40, 60, "❓", {
+            fontSize: "32px"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setDepth(100);
+
+        this.helpButton.on('pointerover', () => this.helpButton.setScale(1.2));
+        this.helpButton.on('pointerout', () => this.helpButton.setScale(1));
+        this.helpButton.on('pointerdown', () => {
+            if (!this.tutorialOverlay) {
+                this.showTutorial();
+            }
+        });
+    }
+
+    private showTutorial(): void {
+        const width = this.scale.width;
+        const height = this.scale.height;
+
+        // Pause the game state
+        this.isPaused = true;
+        this.physics.pause();
+        if (this.spawnTimer) this.spawnTimer.paused = true;
+
+        // Dark overlay
+        const bg = this.add.graphics();
+        bg.fillStyle(0x000000, 0.85);
+        bg.fillRect(0, 0, width, height);
+
+        // Title
+        const title = this.add.text(width / 2, 60, "📖 CARA BERMAIN", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "36px",
+            color: "#00ffff"
+        }).setOrigin(0.5);
+
+        // Controls list
+        const controls = [
+            "⌨️ KONTROL:",
+            "",
+            "W A S D  = Gerak ke segala arah",
+            "SHIFT    = Sprint (lebih cepat)",
+            "SPACE    = Tembak",
+            "KLIK     = Tembak ke arah kursor",
+            "ESC      = Jeda permainan",
+            "",
+            "🎯 TUJUAN:",
+            "",
+            "Tembak semua musuh sebelum lolos!",
+            "Kumpulkan power-up untuk bonus.",
+            "Bertahan selama mungkin!",
+            "",
+            "💡 POWER-UP:",
+            "",
+            "🛡️ Shield  ⚡ Speed  💣 Bomb",
+            "🔫 Double  🎯 Multi  ❤️ Nyawa"
+        ];
+
+        const controlsText = this.add.text(width / 2, height / 2 - 50, controls.join("\n"), {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "14px",
+            color: "#ffffff",
+            align: "center",
+            lineSpacing: 8
+        }).setOrigin(0.5);
+
+        // Start button
+        const startBtn = this.add.text(width / 2, height - 80, "▶ MULAI BERMAIN", {
+            fontFamily: UI.FONT_FAMILY,
+            fontSize: "24px",
+            color: "#00ff00"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+        startBtn.on('pointerover', () => startBtn.setScale(1.1));
+        startBtn.on('pointerout', () => startBtn.setScale(1));
+        startBtn.on('pointerdown', () => this.closeTutorial());
+
+        // Store for cleanup
+        this.tutorialOverlay = this.add.container(0, 0, [bg, title, controlsText, startBtn]);
+        this.tutorialOverlay.setDepth(999);
+    }
+
+    private closeTutorial(): void {
+        if (this.tutorialOverlay) {
+            this.tutorialOverlay.destroy();
+            this.tutorialOverlay = null;
+        }
+        this.physics.resume();
+        if (this.spawnTimer) {
+            this.spawnTimer.paused = false;
+        } else {
+            this.startWave();
+        }
+        this.isPaused = false;
+    }
+
     private createStarfield(): void {
         const width = this.scale.width;
         this.add.particles(0, 0, 'star', {
@@ -180,6 +307,15 @@ export default class MainScene extends Phaser.Scene {
             this.handlePowerUpCollision as any, undefined, this);
         this.physics.add.overlap(this.player, this.enemyBullets,
             this.handleEnemyBulletCollision as any, undefined, this);
+
+        // Boss collisions
+        this.physics.add.overlap(this.bullets, this.enemies, (bullet, enemy) => {
+            if (this.boss && enemy === (this.boss as any)) {
+                this.handleBulletBossCollision(bullet, this.boss);
+            } else {
+                this.handleBulletEnemyCollision(bullet, enemy);
+            }
+        }, undefined, this);
     }
 
     // ==================== PAUSE MENU ====================
@@ -188,7 +324,11 @@ export default class MainScene extends Phaser.Scene {
             this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
             this.escKey.on('down', () => {
                 if (!this.isGameOver) {
-                    this.togglePause();
+                    if (this.tutorialOverlay) {
+                        this.closeTutorial();
+                    } else {
+                        this.togglePause();
+                    }
                 }
             });
         }
@@ -341,13 +481,10 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+    // ==================== BOSS SYSTEM ====================
     private spawnBoss(): void {
-        // Pause enemy spawning during boss
-        if (this.spawnTimer) this.spawnTimer.paused = true;
-
-        // Boss announcement
         const bossText = this.add.text(this.scale.width / 2, this.scale.height / 2,
-            "⚠️ BOSS INCOMING ⚠️", {
+            "⚠️ BOSS DATANG ⚠️", {
             fontFamily: UI.FONT_FAMILY,
             fontSize: "32px",
             color: "#ff0000",
@@ -364,16 +501,46 @@ export default class MainScene extends Phaser.Scene {
                 bossText.destroy();
 
                 // Spawn boss
-                const boss = new Boss(
+                this.boss = new Boss(
                     this,
                     this.scale.width / 2,
                     -100,
                     this.enemyBullets,
                     this.player
                 );
-                this.enemies.add(boss as any);
+                this.enemies.add(this.boss as any);
             }
         });
+    }
+
+    private handleBulletBossCollision(bulletObj: any, boss: Boss): void {
+        bulletObj.destroy();
+
+        const isDead = boss.takeDamage(1); // Regular damage
+
+        // Flash boss
+        this.tweens.add({
+            targets: boss,
+            alpha: { from: 0.5, to: 1 },
+            duration: 50,
+            yoyo: true
+        });
+
+        if (isDead) {
+            this.createExplosion(boss.x, boss.y);
+            this.createFloatingText(boss.x, boss.y, `BOSS KALAH!`, "#ffff00");
+
+            this.score += boss.scoreValue;
+            this.updateScoreDisplay();
+
+            boss.destroy();
+            this.boss = null;
+
+            // Resume regular waves
+            this.time.delayedCall(3000, () => {
+                this.startWave();
+            });
+        }
     }
 
     // ==================== COMBO SYSTEM ====================
