@@ -16,8 +16,8 @@ const config: Phaser.Types.Core.GameConfig = {
         // Kita pakai sistem 'arcade', ini yang paling ringan dan gampang buat game 2D
         default: "arcade",
         arcade: {
-            // debug: false artinya kita nggak nampilin kotak batas (hitbox) objek
-            debug: false,
+            // debug: true agar kita bisa melihat kotak hitbox (penghalang) peluru
+            debug: true,
         },
     },
     // Daftar 'Scene' atau layar yang ada di game. MainScene adalah layar utama kita.
