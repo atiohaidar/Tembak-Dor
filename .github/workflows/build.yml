@@ -22,15 +22,17 @@ jobs:
           node-version: '20'
 
       - name: Install Dependencies 📦
+        working-directory: ./emoji-shooter
         run: npm install
 
       - name: Build Project 🏗️
+        working-directory: ./emoji-shooter
         run: npm run build
 
       - name: Deploy to Build Branch 🚀
         uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: build  # Branch tujuan (sesuai request 'branch buid')
-          force_orphan: true     # Buat branch bersih berisi hanya hasil build
+          publish_dir: ./emoji-shooter/dist
+          publish_branch: build
+          force_orphan: true
