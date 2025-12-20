@@ -28,7 +28,7 @@ export default function GameContainer() {
     return (
         <div
             id="game-container"
-            className="border border-purple-500"
+            className="w-full h-full"
         />
     );
 }

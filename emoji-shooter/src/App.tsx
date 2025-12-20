@@ -2,20 +2,15 @@ import GameContainer from "./components/GameContainer";
 
 function App() {
   return (
-    <div className="w-screen h-screen bg-black flex items-center justify-center">
-      <div className="relative">
-        <h1 className="text-center text-purple-400 text-xl mb-2">
-          Tembak dor
-        </h1>
+    <div className="w-screen h-screen overflow-hidden m-0 p-0"
+      style={{ background: "radial-gradient(circle, #090910 0%, #000000 100%)" }}>
 
-        <GameContainer />
+      {/* Overlay Title */}
+      <h1 className="absolute top-4 w-full text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600 text-3xl font-bold tracking-wider drop-shadow-lg pointer-events-none z-10" style={{ fontFamily: '"Press Start 2P", cursive' }}>
+        EMOJI SHOOTER
+      </h1>
 
-        {/* HUD
-        <div className="absolute top-2 left-2 text-white text-sm">
-          ❤️❤️❤️ <br />
-          SCORE: 0
-        </div> */}
-      </div>
+      <GameContainer />
     </div>
   );
 }

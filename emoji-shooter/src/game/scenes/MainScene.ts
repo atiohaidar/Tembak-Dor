@@ -26,14 +26,20 @@ export default class MainScene extends Phaser.Scene {
         this.score = 0;
         this.lives = 3;
 
+        // --- POST PROCESSING (THE JUICE) ---
+        // --- POST PROCESSING (THE JUICE) ---
+        // Glow effect (Bloom) - makes bright things glow
+        // REMOVED TEMPORARILY due to visual issues
+        // if (this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+        //     this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 0.5, 0.8);
+        // }
+
         // --- BACKGROUND ---
         // Create textures programmatically
         const graphics = this.make.graphics({ x: 0, y: 0 });
         graphics.fillStyle(0xffffff, 1);
         graphics.fillCircle(1, 1, 1);
         graphics.generateTexture('star', 2, 2);
-
-        this.createStarfield();
 
         // --- GROUPS ---
         this.bullets = this.physics.add.group({ runChildUpdate: true });
@@ -57,7 +63,10 @@ export default class MainScene extends Phaser.Scene {
         });
 
         // --- PLAYER ---
-        this.player = new Player(this, 400, 550, this.bullets);
+        // Position at bottom center dynamically
+        const startX = this.scale.width / 2;
+        const startY = this.scale.height - 50;
+        this.player = new Player(this, startX, startY, this.bullets);
 
         // --- UI ---
         const fontStyle = {
@@ -67,7 +76,11 @@ export default class MainScene extends Phaser.Scene {
         };
 
         this.scoreText = this.add.text(20, 20, "SCORE: 0", fontStyle);
-        this.livesText = this.add.text(600, 20, `LIVES: ${this.lives}`, { ...fontStyle, color: "#ff4444" });
+        // Anchor lives text to the right
+        this.livesText = this.add.text(this.scale.width - 200, 20, `LIVES: ${this.lives}`, { ...fontStyle, color: "#ff4444" });
+
+        // --- STARFIELD (Call AFTER size is known) ---
+        this.createStarfield();
 
         // --- TIMERS ---
         this.time.addEvent({
@@ -80,29 +93,47 @@ export default class MainScene extends Phaser.Scene {
         // --- COLLISIONS ---
         this.physics.add.overlap(this.bullets, this.enemies, this.handleBulletEnemyCollision, undefined, this);
         this.physics.add.overlap(this.player, this.enemies, this.handlePlayerEnemyCollision, undefined, this);
+
+        // --- RESIZE HANDLER ---
+        this.scale.on('resize', this.handleResize, this);
+    }
+
+    private handleResize(gameSize: Phaser.Structs.Size) {
+        // Update UI positions
+        if (this.livesText) {
+            this.livesText.setX(gameSize.width - 200);
+        }
+
+        // Update Player bounds and position if needed
+        if (this.player) {
+            this.player.y = gameSize.height - 50;
+            // Update physics world bounds
+            this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height);
+        }
     }
 
     private createStarfield() {
+        const width = this.scale.width;
         // Background layer (slow, small)
         this.add.particles(0, 0, 'star', {
-            x: { min: 0, max: 800 },
+            x: { min: 0, max: width },
             y: -50,
             lifespan: 10000,
             speedY: { min: 20, max: 50 },
             scale: { min: 0.5, max: 1 },
-            alpha: { min: 0.2, max: 0.5 },
+            alpha: { min: 0.4, max: 0.8 },
             frequency: 100,
             blendMode: 'ADD'
         });
 
         // Foreground layer (faster, brighter)
         this.add.particles(0, 0, 'star', {
-            x: { min: 0, max: 800 },
+            x: { min: 0, max: width },
             y: -50,
             lifespan: 5000,
             speedY: { min: 100, max: 150 },
             scale: { min: 1, max: 1.5 },
-            alpha: { min: 0.5, max: 1 },
+            alpha: { min: 0.8, max: 1 },
             frequency: 300,
             blendMode: 'ADD'
         });
@@ -113,9 +144,12 @@ export default class MainScene extends Phaser.Scene {
 
         this.player.update();
 
+        const height = this.scale.height;
+
         this.enemies.children.each((child: any) => {
             const enemy = child as Enemy;
-            if (enemy.y > 650) {
+            // Use dynamic height + 50 buffer
+            if (enemy.y > height + 50) {
                 this.reduceLives();
                 enemy.destroy();
             }
@@ -139,7 +173,9 @@ export default class MainScene extends Phaser.Scene {
 
     private spawnEnemy() {
         if (this.isGameOver) return;
-        const x = Phaser.Math.Between(50, 750);
+
+        const width = this.scale.width;
+        const x = Phaser.Math.Between(50, width - 50);
         const enemy = new Enemy(this, x, -50);
         this.enemies.add(enemy);
 
@@ -161,6 +197,9 @@ export default class MainScene extends Phaser.Scene {
         // Explosion Effect
         this.createExplosion(enemyObj.x, enemyObj.y);
 
+        // Float Score
+        this.createFloatingText(enemyObj.x, enemyObj.y, "+10");
+
         bulletObj.destroy();
         enemyObj.destroy();
 
@@ -173,6 +212,27 @@ export default class MainScene extends Phaser.Scene {
             scale: { from: 1.5, to: 1 },
             duration: 200,
             ease: 'Back.out'
+        });
+    }
+
+    private createFloatingText(x: number, y: number, message: string) {
+        const text = this.add.text(x, y, message, {
+            fontFamily: '"Press Start 2P"',
+            fontSize: "20px",
+            color: "#ffff00",
+            stroke: "#000",
+            strokeThickness: 2
+        }).setOrigin(0.5);
+
+        this.tweens.add({
+            targets: text,
+            y: y - 50,
+            alpha: { from: 1, to: 0 },
+            duration: 800,
+            ease: 'Quad.out',
+            onComplete: () => {
+                text.destroy();
+            }
         });
     }
 
@@ -193,7 +253,7 @@ export default class MainScene extends Phaser.Scene {
         this.physics.pause();
         this.player.setTint(0xff0000);
 
-        this.add.text(400, 300, "GAME OVER\nClick to Restart", {
+        this.add.text(this.scale.width / 2, this.scale.height / 2, "GAME OVER\nClick to Restart", {
             fontFamily: '"Press Start 2P"',
             fontSize: "40px",
             color: "#ff0000",
