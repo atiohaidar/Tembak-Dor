@@ -40,4 +40,6 @@ export const INPUT_EVENTS = {
     AIM: 'aim',             // (angle: number) - in radians
     SHOOT: 'shoot',         // () - fire command
     TOGGLE_AIM_MODE: 'toggle-aim-mode', // (useCursor: boolean) - toggle aiming mode
+    OPEN_SHOP: 'open_shop',   // () - open shop overlay
+    CLOSE_SHOP: 'close_shop', // () - close shop overlay
 } as const;

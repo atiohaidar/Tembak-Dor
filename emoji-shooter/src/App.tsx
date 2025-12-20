@@ -1,5 +1,6 @@
 import GameContainer from "./components/GameContainer";
 import MobileControls from "./components/MobileControls";
+import ShopOverlay from "./components/ShopOverlay";
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
 
       <GameContainer />
       <MobileControls />
+      <ShopOverlay />
     </div>
   );
 }

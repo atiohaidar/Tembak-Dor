@@ -17,6 +17,9 @@ export default class PowerUpManager {
     public hasShield: boolean = false;
     public isTimeFreeze: boolean = false;
 
+    // Track original speeds for time freeze (to restore correctly)
+    private frozenEnemySpeeds: Map<any, number> = new Map();
+
     // Shield Visual
     private shieldGraphic: Phaser.GameObjects.Graphics | Phaser.GameObjects.Shape | null = null;
 
@@ -34,7 +37,7 @@ export default class PowerUpManager {
         this.player = player;
     }
 
-    public update(time: number, delta: number): void {
+    public update(_time: number, _delta: number): void {
         // Clean up power-ups off screen
         const height = this.scene.scale.height;
         this.powerUpsGroup.children.each((powerUp: any) => {
@@ -138,14 +141,13 @@ export default class PowerUpManager {
                 break;
             case "TIME_FREEZE":
                 this.isTimeFreeze = false;
-                // Restore enemy speeds
-                this.enemiesGroup.children.each((enemy: any) => {
-                    const body = enemy.body as Phaser.Physics.Arcade.Body;
-                    if (body) {
-                        body.velocity.y /= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
+                // Restore enemy speeds only for enemies that were actually slowed
+                this.frozenEnemySpeeds.forEach((originalSpeed, enemy) => {
+                    if (enemy.active && enemy.body) {
+                        (enemy.body as Phaser.Physics.Arcade.Body).velocity.y = originalSpeed;
                     }
-                    return true;
                 });
+                this.frozenEnemySpeeds.clear();
                 break;
             case "MULTI_SHOT":
                 this.player.hasMultiShot = false;
@@ -190,15 +192,7 @@ export default class PowerUpManager {
             return true;
         });
 
-        // Update Scene state via Managers
-        this.scene.uiManager.updateScore(this.scene.uiManager['scoreText'] ? parseInt(this.scene.uiManager['scoreText'].text.replace(/\D/g, '')) + scoreToAdd : 0);
-        // Note: MainScene manages score state variable "score". 
-        // PowerUpManager ideally shouldn't modify 'score' directly if it's private in MainScene.
-        // Option 1: MainScene exposes public addScore()
-        // Option 2: Pass a callback.
-        // For now: Access MainScene public methods or props? 
-        // MainScene's 'score' is private. 
-        // Let's make MainScene expose a method `addScore(amount)`.
+        // Update score via MainScene public method
         this.scene.addScore(scoreToAdd);
 
         // Update WaveManager
@@ -208,14 +202,17 @@ export default class PowerUpManager {
 
     private triggerTimeFreeze(): void {
         this.isTimeFreeze = true;
+        this.frozenEnemySpeeds.clear();
 
         // Visual effect - tint screen blue
         this.scene.cameras.main.flash(200, 100, 100, 255, false);
 
-        // Slow down all enemies
+        // Slow down all enemies and save their original speeds
         this.enemiesGroup.children.each((enemy: any) => {
             const body = enemy.body as Phaser.Physics.Arcade.Body;
             if (body) {
+                // Save original speed before slowing
+                this.frozenEnemySpeeds.set(enemy, body.velocity.y);
                 body.velocity.y *= POWERUPS.TYPES.TIME_FREEZE.slowFactor;
             }
             return true;
