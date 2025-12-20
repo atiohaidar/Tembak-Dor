@@ -1,266 +1,106 @@
 import Phaser from "phaser";
+import Player from "../prefabs/Player";
+import Enemy from "../prefabs/Enemy";
 
 export default class MainScene extends Phaser.Scene {
-    // =========================
-    // DEKLARASI VARIABEL
-    // =========================
-
-    // Player berupa text emoji
-    private player!: Phaser.GameObjects.Text;
-
-    // Input keyboard (arrow)
-    private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-
-    // Tombol space untuk menembak
-    private spaceKey!: Phaser.Input.Keyboard.Key;
-
-    // Group peluru
+    // Referensi objek-objek penting dalam scene
+    private player!: Player;
     private bullets!: Phaser.Physics.Arcade.Group;
-
-    // Group musuh
     private enemies!: Phaser.Physics.Arcade.Group;
 
-    // Skor
     private score: number = 0;
     private scoreText!: Phaser.GameObjects.Text;
-
-    // Status Game
     private isGameOver: boolean = false;
 
     constructor() {
+        // Nama ID untuk scene ini agar bisa dipanggil (seperti saat restart)
         super("MainScene");
     }
 
+    // create() dipanggil SATU KALI saat game dimulai
     create() {
-        // =========================
-        // INPUT KEYBOARD
-        // =========================
+        this.isGameOver = false; // Reset status game
+        this.score = 0;          // Reset skor
 
-        // Arrow kiri, kanan, atas, bawah
-        this.cursors = this.input.keyboard!.createCursorKeys();
+        // Buat Group Fisika: Tempat berkumpulnya peluru & musuh agar mudah dikelola massal
+        // runChildUpdate: true memanggil fungsi update() milik tiap prefab secara otomatis
+        this.bullets = this.physics.add.group({ runChildUpdate: true });
+        this.enemies = this.physics.add.group({ runChildUpdate: true });
 
-        // Tombol SPACE
-        this.spaceKey = this.input.keyboard!.addKey(
-            Phaser.Input.Keyboard.KeyCodes.SPACE
-        );
+        // Buat pemain dan berikan group peluru ke dalamnya
+        this.player = new Player(this, 400, 550, this.bullets);
 
-        // =========================
-        // PLAYER
-        // =========================
-
-        // Membuat emoji player
-        this.player = this.add
-            .text(400, 550, "😎", { fontSize: "40px" })
-            .setOrigin(0.5);
-
-        // Menambahkan physics ke text
-        this.physics.add.existing(this.player);
-
-        // Ambil body physics player
-        const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
-
-        // Player tidak boleh keluar layar
-        playerBody.setCollideWorldBounds(true);
-
-        // =========================
-        // GROUP PELURU
-        // =========================
-
-        // Group physics untuk peluru
-        this.bullets = this.physics.add.group();
-
-        // =========================
-        // GROUP MUSUH
-        // =========================
-
-        // Group physics untuk musuh
-        this.enemies = this.physics.add.group();
-
-        // =========================
-        // SPAWN MUSUH BERKALA
-        // =========================
-
-        // Timer event: spawn musuh tiap 1.5 detik
-        this.time.addEvent({
-            delay: 1000, // Dipercepat dikit biar seru
-            loop: true,
-            callback: this.spawnEnemy,
-            callbackScope: this,
-        });
-
-        // =========================
-        // UI (SKOR)
-        // =========================
+        // Tampilkan teks skor di pojok kiri atas
         this.scoreText = this.add.text(16, 16, "Score: 0", {
             fontSize: "32px",
             color: "#fff",
         });
 
-        // =========================
-        // COLLISION
-        // =========================
+        // Pengatur waktu (Timer) untuk memunculkan musuh setiap 1 detik (1000ms)
+        this.time.addEvent({
+            delay: 1000,
+            loop: true,
+            callback: this.spawnEnemy,
+            callbackScope: this,
+        });
 
-        // 1. Peluru vs Musuh
-        this.physics.add.overlap(
-            this.bullets,
-            this.enemies,
-            this.handleBulletEnemyCollision,
-            undefined,
-            this
-        );
-
-        // 2. Player vs Musuh (Bikin Game Over)
-        this.physics.add.overlap(
-            this.player,
-            this.enemies,
-            this.handlePlayerEnemyCollision,
-            undefined,
-            this
-        );
+        // Logika Tabrakan (Collision):
+        // 1. Jika peluru kena musuh, jalankan handleBulletEnemyCollision
+        this.physics.add.overlap(this.bullets, this.enemies, this.handleBulletEnemyCollision, undefined, this);
+        // 2. Jika pemain kena musuh, jalankan handlePlayerEnemyCollision
+        this.physics.add.overlap(this.player, this.enemies, this.handlePlayerEnemyCollision, undefined, this);
     }
 
+    // update() dipanggil PULUHAN KALI per detik (setiap frame)
     update() {
+        if (this.isGameOver) return; // Berhenti jika game sudah kalah
+
+        // Jalankan logika input & pergerakan pemain
+        this.player.update();
+    }
+
+    private spawnEnemy() {
         if (this.isGameOver) return;
 
-        // Ambil body player
-        const body = this.player.body as Phaser.Physics.Arcade.Body;
-
-        // Reset kecepatan setiap frame
-        body.setVelocityX(0);
-
-        // =========================
-        // GERAK PLAYER
-        // =========================
-
-        // Jika tombol kiri ditekan
-        if (this.cursors.left?.isDown) {
-            body.setVelocityX(-300);
-        }
-        // Jika tombol kanan ditekan
-        else if (this.cursors.right?.isDown) {
-            body.setVelocityX(300);
-        }
-
-        // =========================
-        // MENEMBAK
-        // =========================
-
-        // JustDown → hanya sekali per tekan
-        if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
-            this.shoot();
-        }
-
-        // =========================
-        // CLEANUP (PENTING!)
-        // =========================
-
-        // Hapus peluru yang keluar layar atas
-        this.bullets.getChildren().forEach((bullet: any) => {
-            if (bullet.y < -50) {
-                bullet.destroy();
-            }
-        });
-
-        // Hapus musuh yang keluar layar bawah
-        this.enemies.getChildren().forEach((enemy: any) => {
-            if (enemy.y > 650) {
-                enemy.destroy();
-            }
-        });
-    }
-
-    // =========================
-    // FUNGSI MENEMBAK
-    // =========================
-    shoot() {
-        // Membuat peluru emoji
-        const bullet = this.add
-            .text(this.player.x, this.player.y - 30, "🔵", {
-                fontSize: "24px",
-            })
-            .setOrigin(0.5);
-
-        // 1. Masukkan peluru ke group DULU
-        this.bullets.add(bullet);
-
-        // 2. Ambil body peluru (sudah otomatis ada physics karena masuk group)
-        const body = bullet.body as Phaser.Physics.Arcade.Body;
-
-        // 3. Kecilkan hitbox agar pas dengan emoji bulat (radius 10)
-        // Ini mencegah "kotak raksasa" yang menghalangi
-        body.setCircle(11);
-        body.setOffset(-1, -1); // Menyuai posisi lingkaran agar pas di tengah
-
-        // 4. Gerakkan peluru ke atas
-        body.setVelocityY(-500);
-    }
-
-    // =========================
-    // FUNGSI SPAWN MUSUH
-    // =========================
-    spawnEnemy() {
-        // Posisi X random di layar
+        // Pilih posisi horizontal (x) secara acak dari 50 sampai 750
         const x = Phaser.Math.Between(50, 750);
-
-        // Membuat musuh emoji
-        const enemy = this.add
-            .text(x, -50, "👾", { fontSize: "36px" })
-            .setOrigin(0.5);
-
-        // 1. Masukkan ke group DULU
+        // Buat musuh baru di atas layar (y = -50)
+        const enemy = new Enemy(this, x, -50);
+        // Masukkan musuh ke dalam group musuh
         this.enemies.add(enemy);
 
-        // 2. Ambil body musuh (sudah ada physics karena masuk group)
-        const body = enemy.body as Phaser.Physics.Arcade.Body;
-
-        // 3. Atur hitbox agar lebih presisi (kotak 30x30)
-        body.setSize(30, 30);
-        body.setOffset(2, 2);
-
-        // 4. Musuh bergerak ke bawah
-        body.setVelocityY(150);
+        // Paksa musuh turun setelah masuk group
+        const enemyBody = enemy.body as Phaser.Physics.Arcade.Body;
+        if (enemyBody) {
+            enemyBody.setVelocityY(150); // Pastikan musuh turun
+        }
     }
 
-    // =========================
-    // COLLISION HANDLER
-    // =========================
-    handleBulletEnemyCollision(
-        bulletObj: any,
-        enemyObj: any
-    ) {
-        // Hapus peluru
-        bulletObj.destroy();
+    // Fungsi yang dipanggil saat peluru mengenai musuh
+    private handleBulletEnemyCollision(bulletObj: any, enemyObj: any) {
+        bulletObj.destroy(); // Hapus peluru
+        enemyObj.destroy();  // Hapus musuh
 
-        // Hapus musuh
-        enemyObj.destroy();
-
-        // Tambah skor
-        this.score += 10;
-        this.scoreText.setText(`Score: ${this.score}`);
+        this.score += 10;                     // Tambah skor 10
+        this.scoreText.setText(`Score: ${this.score}`); // Update teks skor
     }
 
-    handlePlayerEnemyCollision(
-        player: any,
-        enemy: any
-    ) {
-        // Hentikan game
-        this.isGameOver = true;
-        this.physics.pause();
+    // Fungsi yang dipanggil saat pemain menabrak musuh
+    private handlePlayerEnemyCollision(player: any, enemy: any) {
+        this.isGameOver = true;   // Set status Game Over
+        this.physics.pause();     // Hentikan semua gerakan fisika
 
-        // Ubah warna player jadi merah
-        player.setTint(0xff0000);
+        player.setTint(0xff0000); // Beri warna merah pada pemain (tanda kena hit)
 
-        // Tampilkan teks Game Over
+        // Tampilkan teks Game Over di tengah layar
         this.add.text(400, 300, "GAME OVER\nKlik untuk Ulang", {
             fontSize: "64px",
             color: "#ff0000",
             align: "center"
         }).setOrigin(0.5);
 
-        // Restart saat di-klik
+        // Jika pemain klik mouse/layar, game diulang
         this.input.on("pointerdown", () => {
-            this.score = 0;
-            this.isGameOver = false;
             this.scene.restart();
         });
     }
