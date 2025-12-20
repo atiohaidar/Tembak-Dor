@@ -177,6 +177,9 @@ export default class PowerUpManager {
         this.scene.cameras.main.flash(500, 255, 255, 255);
         this.scene.cameras.main.shake(300, 0.02);
 
+        // Play bomb sound
+        this.scene.audioManager?.playExplosion();
+
         // Destroy all enemies
         let killedCount = 0;
         let scoreToAdd = 0;

@@ -82,7 +82,10 @@ export default class OverlayManager {
     }
 
     public showTutorial(): void {
-        this.scene.setPaused(true);
+        // Pause game directly (don't call setPaused to avoid showing pause overlay)
+        this.scene.physics.pause();
+        this.scene.waveManager?.pause();
+        this.scene.isPaused = true;
 
         const width = this.scene.scale.width;
         const height = this.scene.scale.height;
@@ -138,7 +141,10 @@ export default class OverlayManager {
             this.tutorialOverlay = null;
         }
 
-        this.scene.setPaused(false);
+        // Resume game directly (don't call setPaused to avoid overlay issues)
+        this.scene.physics.resume();
+        this.scene.waveManager?.resume();
+        this.scene.isPaused = false;
 
         // Start wave if first time
         if (this.scene.waveManager && this.scene.waveManager.wave === 1 && this.scene.waveManager.enemiesKilledThisWave === 0) {
@@ -188,13 +194,12 @@ export default class OverlayManager {
             });
         });
 
-        // const settingsBtn = this.scene.add.text(width / 2 + 80, height / 2 + 170, "⚙️ PENGATURAN", {
-        //     fontFamily: UI.FONT_FAMILY, fontSize: "20px", color: "#00ffff"
-        // }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-        // settingsBtn.on('pointerdown', () => {
-        //     this.hidePauseOverlay();
-        //     this.showSettings();
-        // });
+        const settingsBtn = this.scene.add.text(width / 2 + 80, height / 2 + 170, "⚙️ PENGATURAN", {
+            fontFamily: UI.FONT_FAMILY, fontSize: "20px", color: "#00ffff"
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        settingsBtn.on('pointerdown', () => {
+            this.showSettings();
+        });
 
         this.pauseOverlay = this.scene.add.container(0, 0, [bg, title, resumeBtn, restartBtn, hint, shopBtn, settingsBtn]).setDepth(1000);
     }
