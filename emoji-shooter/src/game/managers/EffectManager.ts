@@ -31,12 +31,13 @@ export default class EffectManager {
         );
     }
 
-    public createFloatingText(x: number, y: number, message: string, color: string = "#ffff00"): void {
+    public createFloatingText(x: number, y: number, message: string, color: string = UI.COLORS.TEXT): void {
         const text = this.scene.add.text(x, y, message, {
             fontFamily: UI.FONT_FAMILY,
+            fontStyle: UI.FONT_STYLE,
             fontSize: UI.FLOATING_TEXT.FONT_SIZE,
             color: color,
-            stroke: "#000",
+            stroke: UI.STROKE,
             strokeThickness: 2
         }).setOrigin(0.5);
 

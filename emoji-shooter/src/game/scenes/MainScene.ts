@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import Player from "../prefabs/Player";
 import Bullet from "../prefabs/Bullet";
-import { UI } from "../GameConfig";
+import { inputEventBus, INPUT_EVENTS } from "../inputEventBus";
+import type { GameOverStats } from "../inputEventBus";
 import EffectManager from "../managers/EffectManager";
 import WaveManager from "../managers/WaveManager";
 import UIManager from "../managers/UIManager";
@@ -33,7 +34,7 @@ export default class MainScene extends Phaser.Scene {
     public audioManager!: AudioManager;
 
     // State
-    private isGameOver: boolean = false;
+    public isGameOver: boolean = false;
     public isPaused: boolean = false;
 
     constructor() {
@@ -108,7 +109,7 @@ export default class MainScene extends Phaser.Scene {
             this,
             () => this.setPaused(!this.isPaused),
             () => this.setPaused(false),
-            () => this.scene.restart()
+            () => this.restartGame()
         );
 
         // PowerUp Manager
@@ -194,48 +195,26 @@ export default class MainScene extends Phaser.Scene {
         const isNewHighScore = gameData.updateHighScore(stats.score);
         const highScore = gameData.getHighScore();
 
-        const width = this.scale.width;
-        const height = this.scale.height;
+        const summary: GameOverStats = {
+            score: stats.score,
+            highScore,
+            isNewHighScore,
+            coins: stats.sessionCoins,
+            enemiesKilled: stats.enemiesKilled,
+            time: time.formatted,
+            wave: stats.waveReached,
+            maxCombo: stats.maxCombo
+        };
+        inputEventBus.emit(INPUT_EVENTS.SCREEN, { name: 'gameover', stats: summary });
+    }
 
+    private restartGame(): void {
+        if (!this.isGameOver) {
+            this.scene.restart();
+            return;
+        }
         this.transitionManager.fadeOut(300, () => {
-            // Background
-            const bg = this.add.graphics();
-            bg.fillStyle(0x000000, 0.8);
-            bg.fillRect(0, 0, width, height);
-            bg.setDepth(1999);
-
-            // Stats text
-            const gameOverText = [
-                isNewHighScore ? "🏆 REKOR BARU! 🏆" : "💀 PERMAINAN SELESAI",
-                "",
-                `📊 STATISTIK`,
-                `━━━━━━━━━━━━━━━`,
-                `⭐ Skor: ${stats.score}`,
-                `🏅 Rekor: ${highScore}`,
-                `👾 Musuh: ${stats.enemiesKilled}`,
-                `⏱️ Waktu: ${time.formatted}`,
-                `🌊 Wave: ${stats.waveReached}`,
-                `🔥 Kombo: ${stats.maxCombo}x`,
-                `🪙 Koin: +${stats.sessionCoins}`,
-                "",
-                "Klik untuk Ulang"
-            ].join("\n");
-
-            this.add.text(width / 2, height / 2, gameOverText, {
-                fontFamily: UI.FONT_FAMILY,
-                fontSize: "18px",
-                color: isNewHighScore ? "#ffd700" : "#ffffff",
-                align: 'center',
-                lineSpacing: 6
-            }).setOrigin(0.5).setDepth(2000);
-
-            this.transitionManager.fadeIn(300);
-        });
-
-        this.input.once('pointerdown', () => {
-            this.transitionManager.fadeOut(300, () => {
-                this.scene.restart();
-            });
+            this.scene.restart();
         });
     }
 
@@ -287,9 +266,6 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private handleResize(gameSize: Phaser.Structs.Size): void {
-        if (this.uiManager) {
-            this.uiManager.handleResize(gameSize.width, gameSize.height);
-        }
         if (this.player) {
             this.player.y = gameSize.height - 50;
             this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height);

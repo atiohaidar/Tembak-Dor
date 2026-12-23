@@ -105,37 +105,20 @@ export const EFFECTS = {
 
 // ==================== UI ====================
 export const UI = {
-    FONT_FAMILY: '"Press Start 2P"',
+    FONT_FAMILY: 'Nunito, system-ui, sans-serif',
+    FONT_STYLE: '800',
+    STROKE: '#1C1D1B',
 
-    HUD_HEIGHT: 60,
-
+    // Text drawn over the play field
     COLORS: {
-        PANEL_BG: 0x000000,
-        PANEL_ALPHA: 0.8,
-        PROGRESS_BAR_BG: 0x333333,
-        PROGRESS_BAR_FILL: 0x00ff00,
-        PROGRESS_BAR_BORDER: 0xffffff
-    },
-
-    ICONS: {
-        HEART: "❤️"
-    },
-
-    SCORE: {
-        FONT_SIZE: "20px",
-        COLOR: "#fff",
-        POP_SCALE: 1.5,
-        POP_DURATION: 200
-    },
-
-    LIVES: {
-        FONT_SIZE: "24px",
-        COLOR: "#ff4444"
+        TEXT: "#F4F4F0",
+        GOOD: "#A9CFC0",
+        COIN: "#E2C98F",
+        WARNING: "#E8B4A7"
     },
 
     FLOATING_TEXT: {
         FONT_SIZE: "20px",
-        COLOR: "#ffff00",
         RISE_DISTANCE: 50,
         DURATION: 800
     }
@@ -173,33 +156,39 @@ export const POWERUPS = {
     TYPES: {
         DOUBLE_SHOT: {
             emoji: "🔫",
+            label: "Dobel",
             color: 0x00ff00,
             duration: 8000
         },
         SHIELD: {
             emoji: "🛡️",
+            label: "Perisai",
             color: 0x00ffff,
             duration: 5000
         },
         SPEED_BOOST: {
             emoji: "⚡",
+            label: "Cepat",
             color: 0xffff00,
             duration: 6000,
             multiplier: 1.5
         },
         BOMB: {
             emoji: "💣",
+            label: "Bom",
             color: 0xff0000,
             duration: 0  // instant effect
         },
         TIME_FREEZE: {
             emoji: "⏱️",
+            label: "Lambat",
             color: 0xff00ff,
             duration: 3000,
             slowFactor: 0.3  // enemies move at 30% speed
         },
         MULTI_SHOT: {
             emoji: "🎯",
+            label: "Tiga arah",
             color: 0xff8800,
             duration: 6000,
             bulletCount: 3,
@@ -207,6 +196,7 @@ export const POWERUPS = {
         },
         EXTRA_LIFE: {
             emoji: "❤️",
+            label: "Nyawa",
             color: 0xff4444,
             duration: 0  // instant effect
         }
@@ -284,35 +274,35 @@ export const SHOP = {
     ITEMS: {
         EXTRA_LIFE: {
             id: "extra_life",
-            name: "Extra Life",
+            name: "+1 nyawa awal",
             emoji: "❤️",
             price: 50,
             description: "+1 starting life"
         },
         SHIELD_START: {
             id: "shield_start",
-            name: "Shield Start",
+            name: "Mulai dengan perisai",
             emoji: "🛡️",
             price: 30,
             description: "Start with shield"
         },
         COIN_MAGNET: {
             id: "coin_magnet",
-            name: "Coin Magnet",
+            name: "+50% koin",
             emoji: "🧲",
             price: 40,
             description: "+50% coin drops"
         },
         RAPID_FIRE: {
             id: "rapid_fire",
-            name: "Rapid Fire",
+            name: "Tembakan lebih cepat",
             emoji: "🔥",
             price: 60,
             description: "Faster shooting"
         },
         BIG_BULLETS: {
             id: "big_bullets",
-            name: "Big Bullets",
+            name: "Peluru lebih besar",
             emoji: "🎱",
             price: 45,
             description: "Larger bullets"

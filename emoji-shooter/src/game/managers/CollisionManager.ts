@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import Boss from "../prefabs/Boss";
 import PowerUp from "../prefabs/PowerUp";
 import Coin from "../prefabs/Coin";
-import { GAME, COIN } from "../GameConfig";
+import { GAME, COIN, UI } from "../GameConfig";
 import HapticManager from "./HapticManager";
 import GameDataManager from "./GameDataManager";
 import type MainScene from "../scenes/MainScene";
@@ -124,7 +124,7 @@ export default class CollisionManager {
 
         if (isDead) {
             this.scene.effectManager.createExplosion(boss.x, boss.y);
-            this.scene.effectManager.createFloatingText(boss.x, boss.y, `BOSS KALAH!`, "#ffff00");
+            this.scene.effectManager.createFloatingText(boss.x, boss.y, "Bos kalah");
 
             this.scene.statsManager.addScore(boss.scoreValue);
             boss.destroy();
@@ -187,7 +187,7 @@ export default class CollisionManager {
     private handleCoinCollision(_player: any, coin: Coin): void {
         const value = coin.collect();
         this.scene.statsManager.addCoins(value);
-        this.scene.effectManager.createFloatingText(coin.x, coin.y, `+${value}🪙`, "#ffd700");
+        this.scene.effectManager.createFloatingText(coin.x, coin.y, `+${value}🪙`, UI.COLORS.COIN);
         this.scene.audioManager?.playCoin();
         HapticManager.onCoinCollect();
     }

@@ -26,9 +26,6 @@ export default function GameContainer() {
     }, []);
 
     return (
-        <div
-            id="game-container"
-            className="w-full h-full"
-        />
+        <div id="game-container" />
     );
 }

@@ -3,7 +3,7 @@ import MainScene from "../scenes/MainScene";
 import Player from "../prefabs/Player";
 import PowerUp from "../prefabs/PowerUp";
 import type { PowerUpType } from "../prefabs/PowerUp";
-import { GAME, POWERUPS } from "../GameConfig";
+import { GAME, POWERUPS, UI } from "../GameConfig";
 
 export default class PowerUpManager {
     private scene: MainScene;
@@ -87,7 +87,7 @@ export default class PowerUpManager {
         if (existingTimer) existingTimer.destroy();
 
         this.activatePowerUp(type, powerUp.getDuration());
-        this.scene.effectManager.createFloatingText(powerUp.x, powerUp.y, type.replace("_", " "), "#00ff00");
+        this.scene.effectManager.createFloatingText(powerUp.x, powerUp.y, POWERUPS.TYPES[type].label, UI.COLORS.GOOD);
         powerUp.destroy();
     }
 

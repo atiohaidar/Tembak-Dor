@@ -40,6 +40,33 @@ export const INPUT_EVENTS = {
     AIM: 'aim',             // (angle: number) - in radians
     SHOOT: 'shoot',         // () - fire command
     TOGGLE_AIM_MODE: 'toggle-aim-mode', // (useCursor: boolean) - toggle aiming mode
-    OPEN_SHOP: 'open_shop',   // () - open shop overlay
-    CLOSE_SHOP: 'close_shop', // () - close shop overlay
+    HUD: 'hud',             // (hud: Partial<HudState>) - game to React
+    SCREEN: 'screen',       // (screen: GameScreen | null) - game to React, null closes it
+    ACTION: 'action',       // (action: GameAction) - React buttons to game
 } as const;
+
+export interface HudState {
+    score: number;
+    lives: number;
+    coins: number;
+    wave: number;
+    combo: number;
+}
+
+export interface GameOverStats {
+    score: number;
+    highScore: number;
+    isNewHighScore: boolean;
+    coins: number;
+    enemiesKilled: number;
+    time: string;
+    wave: number;
+    maxCombo: number;
+}
+
+export type GameScreen =
+    | { name: 'help' }
+    | { name: 'pause' }
+    | { name: 'gameover'; stats: GameOverStats };
+
+export type GameAction = 'pause' | 'resume' | 'restart' | 'close-help';

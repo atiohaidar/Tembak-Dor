@@ -111,11 +111,12 @@ export default class WaveManager {
         if (this.spawnTimer) this.spawnTimer.paused = true;
 
         const bossText = this.scene.add.text(this.scene.scale.width / 2, this.scene.scale.height / 2,
-            "⚠️ BOSS INCOMING ⚠️", {
+            "Bos datang", {
             fontFamily: UI.FONT_FAMILY,
+            fontStyle: UI.FONT_STYLE,
             fontSize: "32px",
-            color: "#ff0000",
-            stroke: "#000",
+            color: UI.COLORS.WARNING,
+            stroke: UI.STROKE,
             strokeThickness: 4
         }).setOrigin(0.5);
 

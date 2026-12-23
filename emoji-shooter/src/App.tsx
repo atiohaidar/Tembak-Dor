@@ -1,23 +1,43 @@
+import { useCallback, useEffect, useState } from "react";
 import GameContainer from "./components/GameContainer";
+import GameDialog from "./components/GameDialog";
+import Hud from "./components/Hud";
 import MobileControls from "./components/MobileControls";
-import ShopOverlay from "./components/ShopOverlay";
+import { inputEventBus, INPUT_EVENTS } from "./game/inputEventBus";
+import type { GameScreen } from "./game/inputEventBus";
 
 function App() {
+  const [screen, setScreen] = useState<GameScreen | null>(null);
+  const [touchControls, setTouchControls] = useState(false);
+  const [cursorAim, setCursorAim] = useState(true);
+
+  useEffect(() => {
+    inputEventBus.on(INPUT_EVENTS.SCREEN, setScreen);
+    return () => inputEventBus.off(INPUT_EVENTS.SCREEN, setScreen);
+  }, []);
+
+  const toggleTouchControls = useCallback(() => setTouchControls(on => !on), []);
+
+  const toggleCursorAim = useCallback(() => {
+    const next = !cursorAim;
+    setCursorAim(next);
+    inputEventBus.emit(INPUT_EVENTS.TOGGLE_AIM_MODE, next);
+  }, [cursorAim]);
+
   return (
-    <div className="w-screen h-screen overflow-hidden m-0 p-0"
-      style={{ background: "radial-gradient(circle, #090910 0%, #000000 100%)" }}>
-
-      {/* Overlay Title */}
-      <h1 className="absolute top-4 w-full text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600 text-3xl font-bold tracking-wider drop-shadow-lg pointer-events-none z-10" style={{ fontFamily: '"Press Start 2P", cursive' }}>
-        EMOJI SHOOTER
-      </h1>
-
+    <div className="app">
       <GameContainer />
-      <MobileControls />
-      <ShopOverlay />
+      {touchControls && <MobileControls cursorAim={cursorAim} />}
+      <Hud isHidden={screen?.name === "gameover"} />
+      <GameDialog
+        screen={screen}
+        touchControls={touchControls}
+        cursorAim={cursorAim}
+        onToggleTouchControls={toggleTouchControls}
+        onToggleCursorAim={toggleCursorAim}
+      />
     </div>
   );
 }
 
 export default App;
-

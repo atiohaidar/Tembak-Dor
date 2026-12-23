@@ -13,12 +13,7 @@ export default class UIManager {
     constructor(scene: MainScene, onPauseToggle: () => void, onResume: () => void, onRestart: () => void) {
 
         // Initialize sub-managers
-        this.hud = new HUDManager(scene, () => {
-            if (!this.overlay.hasTutorialOpen) {
-                this.overlay.showTutorial();
-            }
-        });
-
+        this.hud = new HUDManager(scene);
         this.overlay = new OverlayManager(scene, onPauseToggle, onResume, onRestart);
     }
 
@@ -45,16 +40,8 @@ export default class UIManager {
         this.hud.updateCombo(combo);
     }
 
-    public updateProgressBarFill(percentage: number): void {
-        this.hud.updateProgressBarFill(percentage);
-    }
-
     public showWaveAnnouncement(wave: number): void {
         this.hud.showWaveAnnouncement(wave);
-    }
-
-    public handleResize(width: number, height: number): void {
-        this.hud.handleResize(width, height);
     }
 
     // ==================== DELEGATED OVERLAY METHODS ====================
